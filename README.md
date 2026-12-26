@@ -12,7 +12,7 @@
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848f">
 </p>
 
-**Express dopesheet writer for news agency video packages.**
+<p align="center"><strong>Express dopesheet writer for news agency video packages.</strong></p>
 
 **[Download for Windows](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open `Dispatch.exe`. Transcription included, nothing to install.
 
