@@ -1,17 +1,23 @@
 Dispatch: third-party components
 
 Dispatch is released under the MIT License, (c) 2026 Jaime Alekos.
-The Windows download also includes the components below. Each keeps its own license.
+The downloads also include the components below. Each keeps its own license.
 
-- Electron and Chromium: LICENSE and LICENSES.chromium.html, next to Dispatch.exe.
+- Electron and Chromium: LICENSE and LICENSES.chromium.html, next to Dispatch.exe (Windows) or Dispatch.app (macOS).
 - fast-xml-parser (MIT): license inside resources/app.asar.
 - Geist typeface (SIL Open Font License 1.1): renderer/fonts/OFL.txt inside resources/app.asar.
-- FFmpeg 8.1.3, LGPL build by BtbN, unmodified, run as a separate program
+- FFmpeg 8.1.3 (Windows), LGPL build by BtbN, unmodified, run as a separate program
   (resources/transcriber/ffmpeg.exe). GNU LGPL version 3 or later:
   resources/transcriber/licenses/ffmpeg-LICENSE.txt.
   Source code: https://github.com/FFmpeg/FFmpeg and https://ffmpeg.org/download.html
   Build scripts: https://github.com/BtbN/FFmpeg-Builds
   You may replace ffmpeg.exe with your own build.
+- FFmpeg 8.1.3 (macOS), unmodified, run as a separate program
+  (Contents/Resources/transcriber/ffmpeg). GNU LGPL version 2.1 or later:
+  transcriber/licenses/ffmpeg-LICENSE.txt, in the same folder.
+  Source code: https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
+  Build script: https://github.com/jaimealekos/dispatch/blob/main/scripts/fetch-transcriber-mac.sh
+  You may replace ffmpeg with your own build.
 - whisper.cpp and ggml (MIT): whisper.cpp-MIT.txt.
 - Whisper large-v3 model by OpenAI, converted to ggml (MIT): openai-whisper-MIT.txt.
 - Silero VAD model, converted to ggml (MIT): silero-vad-MIT.txt.

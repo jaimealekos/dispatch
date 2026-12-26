@@ -9,6 +9,7 @@ import {
   buildFfmpegArgs,
   buildWhisperArgs,
   createTranscriber,
+  nativeToolFile,
   parseWhisperJson,
   removeStaleTempDirs,
   resolveTranscriberPaths,
@@ -19,7 +20,7 @@ import {
 async function makeEnv(t, { omit = [] } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'dsw-test-transcribe-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const paths = resolveTranscriberPaths(path.join(root, 'tools'));
+  const paths = resolveTranscriberPaths(path.join(root, 'tools'), 'win32');
   for (const [key, file] of Object.entries(paths)) {
     if (!omit.includes(key)) {
       await mkdir(path.dirname(file), { recursive: true });
@@ -55,9 +56,17 @@ function makeRunner({ ffmpeg = { code: 0 }, whisper = { code: 0 }, json = SPEECH
 }
 
 test('resolveTranscriberPaths: une la base con cada fichero', () => {
-  const paths = resolveTranscriberPaths('/base');
+  const paths = resolveTranscriberPaths('/base', 'win32');
   assert.equal(paths.ffmpeg, path.join('/base', 'ffmpeg.exe'));
   assert.equal(paths.vadModel, path.join('/base', 'models/ggml-silero-v6.2.0.bin'));
+});
+
+test('resolveTranscriberPaths: fuera de Windows los ejecutables van sin .exe', () => {
+  const paths = resolveTranscriberPaths('/base', 'darwin');
+  assert.equal(paths.ffmpeg, path.join('/base', 'ffmpeg'));
+  assert.equal(paths.whisper, path.join('/base', 'whisper/whisper-cli'));
+  assert.equal(paths.model, path.join('/base', 'models/ggml-large-v3-q8_0.bin'));
+  assert.equal(nativeToolFile('whisper/a.exe', 'win32'), 'whisper/a.exe');
 });
 
 test('transcriberStatus: lista en orden las rutas que no existen', async () => {

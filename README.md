@@ -14,7 +14,9 @@
 
 <p align="center"><strong>Express dopesheet writer for news agency video packages.</strong></p>
 
-**[Download for Windows](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open `Dispatch.exe`. Transcription included, nothing to install.
+**[Download for Windows or Mac](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open Dispatch. Transcription included, nothing to install.
+
+> **Mac (Apple silicon, experimental).** The app is not signed by Apple, so macOS blocks it the first time: move it to Applications, try to open it, then go to System Settings → Privacy & Security → **Open Anyway**. If it still won't open or transcribe, run `xattr -dr com.apple.quarantine /Applications/Dispatch.app` in Terminal.
 
 ![Workspace](docs/screenshots/02-workspace.png)
 
@@ -23,7 +25,7 @@
 - **Cuts from the XML.** Reads xmeml v4 (Premiere, Final Cut 7), one shot per clip on V1, with its first frame as a thumbnail.
 - **Guided annotation.** Shot size, camera movement and description per shot; progress bar and `Ctrl+Enter` to jump to the next pending shot.
 - **Interviews.** Detects the long cuts at the end as soundbites (length and speech, Silero VAD) and shows every cut on a chart: drag the boundary, pick which interviews to transcribe and in which language, hover for a thumbnail, click to listen.
-- **Local transcription.** Whisper large-v3 + Silero VAD on your machine (Windows). Detects the language; change it and the app offers to transcribe again.
+- **Local transcription.** Whisper large-v3 + Silero VAD on your machine. Detects the language; change it and the app offers to transcribe again.
 - **Background queue.** Transcription and translation run while you keep working. Changes pile up in the same queue.
 - **Translation.** English → Spanish, any other language → English, in one click.
 - **Live preview.** The final text, updated as you type (`Alt+P`).
@@ -38,7 +40,7 @@
 
 ## Requirements
 
-- Windows 11 (main target) or macOS (untested). Transcription is Windows only.
+- Windows 11, or a Mac with Apple silicon and macOS 14 or later (built and checked automatically, not yet tried on a real Mac).
 - An H.264 MP4 export of the edit. ProRes, DNxHD and other codecs Chromium can't decode are not supported.
 
 ## Usage

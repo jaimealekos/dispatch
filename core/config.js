@@ -54,7 +54,8 @@ export const TRANSLATE_CHUNK_CHARS = 450;
 export const TRANSLATE_MAX_CHARS = 5000;
 export const TRANSLATE_TIMEOUT_MS = 10000;
 
-// Transcripción local (mismo sistema que Hispatrans). Rutas relativas a la carpeta de herramientas.
+// Transcripción local (mismo sistema que Hispatrans). Rutas relativas a la carpeta de herramientas,
+// con los nombres de Windows; en los demás sistemas los ejecutables van sin .exe (nativeToolFile).
 export const TRANSCRIBER_DIR_NAME = 'transcriber'; // vendor/transcriber en desarrollo; resources/transcriber empaquetado
 export const TRANSCRIBER_FILES = {
   ffmpeg: 'ffmpeg.exe',

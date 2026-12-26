@@ -1,7 +1,7 @@
 {
   "name": "dispatch",
   "productName": "Dispatch",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Writes the agency shotlist (dopesheet) of an edited video from the video and its Premiere / Final Cut XML.",
   "author": "Jaime Alekos",
   "license": "MIT",
@@ -20,7 +20,7 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
     "package:win": "electron-packager . Dispatch --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(docs|test|scripts|dist|vendor|licenses|[A-Z][A-Z_]*.md|LICENSE|.github)\"",
-    "package:mac": "electron-packager . Dispatch --platform=darwin --arch=universal --out=dist --overwrite --prune=true --ignore=\"^/(docs|test|scripts|dist|vendor|[A-Z][A-Z_]*.md|LICENSE|.github)\""
+    "package:mac": "electron-packager . Dispatch --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=com.jaimealekos.dispatch --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(docs|test|scripts|dist|vendor|licenses|[A-Z][A-Z_]*.md|LICENSE|.github)\""
   },
   "dependencies": {
     "fast-xml-parser": "5.11.2"

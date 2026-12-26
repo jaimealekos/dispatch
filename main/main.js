@@ -18,6 +18,7 @@ import { chooseSpellcheckLanguages } from './spellcheck.js';
 import { createStorage } from './storage.js';
 import {
   createTranscriber,
+  nativeToolFile,
   removeStaleTempDirs,
   resolveTranscriberPaths,
   transcriberStatus,
@@ -136,7 +137,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     const baseDir = transcriberBaseDir();
     const transcriberPaths = resolveTranscriberPaths(baseDir);
-    const voicePaths = { ...transcriberPaths, voiceTool: path.join(baseDir, VOICE_TOOL_FILE) };
+    const voicePaths = { ...transcriberPaths, voiceTool: path.join(baseDir, nativeToolFile(VOICE_TOOL_FILE)) };
     const storage = createStorage(app.getPath('userData'));
     removeStaleTempDirs().catch((cause) => {
       console.warn(`Could not remove old temporary folders: ${cause.message}.`);
