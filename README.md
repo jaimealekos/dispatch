@@ -12,7 +12,7 @@
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848f">
 </p>
 
-**Express dopesheet writer for news agency video packages.** Desktop app that writes the shotlist of an edited report from the video and its Premiere / Final Cut XML.
+**Express dopesheet writer for news agency video packages.**
 
 **[Download for Windows](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open `Dispatch.exe`. Transcription included, nothing to install.
 
