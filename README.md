@@ -5,8 +5,6 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Express dopesheet writer for news agency video packages</strong></p>
-
 <p align="center">
   <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/v/release/jaimealekos/dispatch"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
@@ -14,7 +12,7 @@
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848f">
 </p>
 
-Desktop app that writes the agency shotlist (dopesheet) of an edited video report from the video and its Premiere / Final Cut XML.
+**Express dopesheet writer for news agency video packages.** Desktop app that writes the shotlist of an edited report from the video and its Premiere / Final Cut XML.
 
 **[Download for Windows](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open `Dispatch.exe`. Transcription included, nothing to install.
 
