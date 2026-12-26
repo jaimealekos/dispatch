@@ -10,6 +10,7 @@ import {
   buildWhisperArgs,
   createTranscriber,
   parseWhisperJson,
+  removeStaleTempDirs,
   resolveTranscriberPaths,
   transcriberStatus,
 } from '../main/transcribe.js';
@@ -157,7 +158,8 @@ test('transcribe: devuelve texto e idioma y borra el temporal', async (t) => {
     languageName: 'Spanish',
   });
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0].options, { timeoutMs: 600000 });
+  assert.deepEqual(calls[0].options, { timeoutMs: 600000, cwd: undefined });
+  assert.equal(calls[1].options.cwd, path.dirname(paths.vadModel));
   assert.deepEqual(await readdir(tmpRoot), []);
 });
 
@@ -310,7 +312,7 @@ test('transcribe: JSON de whisper ausente o mal formado es salida inesperada', a
     message: 'Unexpected transcriber output.',
   });
 
-  const badJson = async (command, args) => {
+  const badJson = async (command, args, options) => {
     if (!command.endsWith('ffmpeg.exe')) {
       await writeFile(`${args[args.indexOf('-of') + 1]}.json`, '{no json');
     }
@@ -331,4 +333,26 @@ test('transcribe: superar maxBuffer no se informa como tiempo agotado', async (t
   await assert.rejects(createTranscriber({ paths, runProcess, tmpRoot }).transcribe('v.mp4', 0, 5), {
     message: 'A transcription process produced too much output and was stopped.',
   });
+});
+
+test('transcribe: whisper recibe los modelos con ruta relativa a su carpeta', async (t) => {
+  const { paths, tmpRoot } = await makeEnv(t);
+  const { runProcess, calls } = makeRunner();
+  await createTranscriber({ paths, runProcess, tmpRoot }).transcribe('v.mp4', 0, 5);
+
+  const { args, options } = calls[1];
+  for (const [flag, expected] of [['-m', paths.model], ['-vm', paths.vadModel]]) {
+    const value = args[args.indexOf(flag) + 1];
+    assert.equal(path.isAbsolute(value), false);
+    assert.equal(path.join(options.cwd, value), expected);
+  }
+});
+
+test('removeStaleTempDirs: borra solo las carpetas temporales propias', async (t) => {
+  const { tmpRoot } = await makeEnv(t);
+  for (const name of ['dsw-transcribe-a', 'dsw-voice-b', 'dsw-build', 'otra']) {
+    await mkdir(path.join(tmpRoot, name));
+  }
+  await removeStaleTempDirs(tmpRoot);
+  assert.deepEqual((await readdir(tmpRoot)).sort(), ['dsw-build', 'otra']);
 });

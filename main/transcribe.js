@@ -100,12 +100,12 @@ export function parseWhisperJson(json) {
 
 // Ejecuta un proceso: el código de salida distinto de 0 resuelve; solo rechaza por
 // tiempo agotado o si el ejecutable no arranca.
-export function defaultRunProcess(command, args, { timeoutMs }) {
+export function defaultRunProcess(command, args, { timeoutMs, cwd }) {
   return new Promise((resolve, reject) => {
     execFile(
       command,
       args,
-      { windowsHide: true, timeout: timeoutMs, maxBuffer: MAX_BUFFER_BYTES },
+      { windowsHide: true, cwd, timeout: timeoutMs, maxBuffer: MAX_BUFFER_BYTES },
       (error, stdout, stderr) => {
         if (!error) {
           resolve({ code: 0, stdout, stderr });
@@ -117,6 +117,30 @@ export function defaultRunProcess(command, args, { timeoutMs }) {
       },
     );
   });
+}
+
+// Prefijos de las carpetas temporales de transcripción y de detección de voz.
+export const TRANSCRIBE_TMP_PREFIX = 'dsw-transcribe-';
+export const VOICE_TMP_PREFIX = 'dsw-voice-';
+
+// Las herramientas de whisper.cpp se cierran si la ruta de un modelo lleva tildes (la del
+// audio sí las admite): se lanzan desde la carpeta de los modelos, con rutas relativas.
+export function relativeModels(paths) {
+  const cwd = path.dirname(paths.vadModel);
+  const models = { vadModel: path.basename(paths.vadModel) };
+  if (paths.model) models.model = path.relative(cwd, paths.model);
+  return { cwd, paths: { ...paths, ...models } };
+}
+
+// Borra las carpetas temporales que dejó una sesión cerrada a mitad de un proceso.
+export async function removeStaleTempDirs(tmpRoot = os.tmpdir()) {
+  const entries = await fs.readdir(tmpRoot);
+  const stale = entries.filter(
+    (name) => name.startsWith(TRANSCRIBE_TMP_PREFIX) || name.startsWith(VOICE_TMP_PREFIX),
+  );
+  for (const name of stale) {
+    await fs.rm(path.join(tmpRoot, name), { recursive: true, force: true });
+  }
 }
 
 // Última línea no vacía de una salida de error.
@@ -159,9 +183,9 @@ export function createTranscriber({ paths, runProcess, tmpRoot, threads, readFil
   let busy = false;
 
   // Lanza un proceso; un tiempo agotado se informa claro, otros fallos se relanzan.
-  async function runTool(command, args) {
+  async function runTool(command, args, cwd) {
     try {
-      return await run(command, args, { timeoutMs: TRANSCRIBE_TIMEOUT_MS });
+      return await run(command, args, { timeoutMs: TRANSCRIBE_TIMEOUT_MS, cwd });
     } catch (cause) {
       if (cause?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
         throw new Error('A transcription process produced too much output and was stopped.');
@@ -184,10 +208,13 @@ export function createTranscriber({ paths, runProcess, tmpRoot, threads, readFil
     throw new Error(`Could not extract the audio of this cut (ffmpeg: ${lastLine(result.stderr)}).`);
   }
 
-  async function runWhisper(wavPath, outBase, language) {
+  async function runWhisper(dir, language) {
+    const { cwd, paths: relative } = relativeModels(paths);
+    const outBase = path.join(dir, 'cut');
     const result = await runTool(
       paths.whisper,
-      buildWhisperArgs(paths, wavPath, outBase, threadCount, language),
+      buildWhisperArgs(relative, `${outBase}.wav`, outBase, threadCount, language),
+      cwd,
     );
     if (result.code !== 0) {
       throw new Error(`The transcriber failed (${lastLine(result.stderr)}).`);
@@ -209,11 +236,11 @@ export function createTranscriber({ paths, runProcess, tmpRoot, threads, readFil
       );
     }
 
-    const dir = await fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), 'dsw-transcribe-'));
+    const dir = await fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), TRANSCRIBE_TMP_PREFIX));
     try {
       const wavPath = path.join(dir, 'cut.wav');
       await extractAudio(videoPath, startSeconds, endSeconds, wavPath);
-      const detected = await runWhisper(wavPath, path.join(dir, 'cut'), language);
+      const detected = await runWhisper(dir, language);
       if (detected.text === '') {
         throw new Error('No speech found in this cut.');
       }

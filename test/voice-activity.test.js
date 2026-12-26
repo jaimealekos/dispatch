@@ -1,8 +1,8 @@
 // Pruebas de main/voice-activity.js con runProcess falso. Sin binarios reales ni red.
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { VOICE_TIMEOUT_MS } from '../core/config.js';
@@ -14,11 +14,16 @@ import {
   parseVoiceSegments,
 } from '../main/voice-activity.js';
 
+// La herramienta copia el modelo de voz: tiene que existir de verdad.
+const toolsDir = await mkdtemp(path.join(tmpdir(), 'dsw-test-tools-'));
+after(() => rm(toolsDir, { recursive: true, force: true }));
+await writeFile(path.join(toolsDir, 'vad.bin'), '');
+
 const PATHS = {
   ffmpeg: '/tools/ffmpeg.exe',
   whisper: '/tools/whisper/whisper-cli.exe',
   model: '/tools/models/model.bin',
-  vadModel: '/tools/models/vad.bin',
+  vadModel: path.join(toolsDir, 'vad.bin'),
   voiceTool: '/tools/whisper/whisper-vad-speech-segments.exe',
 };
 
@@ -103,13 +108,13 @@ test('detect: ffmpeg y herramienta con los argumentos exactos y limpia el tempor
   const wavPath = calls[0].args.at(-1);
   assert.equal(calls[0].command, PATHS.ffmpeg);
   assert.deepEqual(calls[0].args, buildVoiceFfmpegArgs('/videos/v.mp4', wavPath));
-  assert.deepEqual(calls[0].options, { timeoutMs: VOICE_TIMEOUT_MS });
+  assert.deepEqual(calls[0].options, { timeoutMs: VOICE_TIMEOUT_MS, cwd: undefined });
   assert.equal(path.basename(wavPath), 'voice.wav');
   assert.match(path.basename(path.dirname(wavPath)), /^dsw-voice-/);
   assert.ok(path.dirname(wavPath).startsWith(tmpRoot));
   assert.equal(calls[1].command, PATHS.voiceTool);
-  assert.deepEqual(calls[1].args, buildVoiceToolArgs(PATHS, wavPath, 3));
-  assert.deepEqual(calls[1].options, { timeoutMs: VOICE_TIMEOUT_MS });
+  assert.deepEqual(calls[1].args, buildVoiceToolArgs({ ...PATHS, vadModel: 'vad.bin' }, wavPath, 3));
+  assert.deepEqual(calls[1].options, { timeoutMs: VOICE_TIMEOUT_MS, cwd: toolsDir });
   assert.deepEqual(await readdir(tmpRoot), []);
 });
 

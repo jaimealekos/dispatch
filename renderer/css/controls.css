@@ -301,13 +301,6 @@
   min-height: var(--size-textarea-quote-min);
 }
 
-.field__help {
-  margin-top: 6px;
-  font: var(--font-weight-caption) var(--font-size-caption)/var(--font-line-caption) var(--font-ui);
-  letter-spacing: var(--font-tracking-caption);
-  color: var(--color-text-tertiary);
-}
-
 .field__error {
   display: flex;
   align-items: center;
@@ -344,8 +337,7 @@
   cursor: not-allowed;
 }
 
-.field.is-disabled .field__label,
-.field.is-disabled .field__help {
+.field.is-disabled .field__label {
   color: var(--color-text-disabled);
 }
 
@@ -899,11 +891,6 @@
   margin-top: 8px;
   font: var(--font-weight-body) var(--font-size-body)/var(--font-line-body) var(--font-ui);
   color: var(--color-text-secondary);
-}
-
-.modal__body .mono {
-  font: var(--font-weight-mono-sm) var(--font-size-mono-sm)/var(--font-line-mono-sm) var(--font-mono);
-  color: var(--color-text);
 }
 
 .modal__actions {
@@ -1586,12 +1573,6 @@
 .toast.is-visible {
   opacity: 1;
   transform: none;
-}
-
-.toast.is-leaving {
-  opacity: 0;
-  transform: none;
-  transition: opacity var(--motion-exit) var(--ease-in);
 }
 
 .toast--success .toast__icon {

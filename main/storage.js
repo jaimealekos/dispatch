@@ -41,6 +41,37 @@ async function writeFileAtomic(target, data) {
 
 export function createStorage(dataDir) {
   const settingsPath = path.join(dataDir, SETTINGS_FILE);
+  // Última escritura en curso por destino: dos a la vez compartirían el temporal.
+  const writes = new Map();
+  // Borradores que existen pero no se pudieron leer: se apartan antes de escribir encima.
+  const unreadableDrafts = new Set();
+
+  // Encola `task` detrás de la escritura anterior al mismo destino.
+  function enqueue(target, task) {
+    const run = (writes.get(target) ?? Promise.resolve()).then(task);
+    const settled = run
+      .catch(() => {}) // El fallo lo recibe quien pidió la escritura.
+      .then(() => {
+        if (writes.get(target) === settled) writes.delete(target);
+      });
+    writes.set(target, settled);
+    return run;
+  }
+
+  // Espera a que no quede ninguna escritura pendiente. `null` si ya no hay ninguna.
+  function pendingWrites() {
+    return writes.size === 0 ? null : Promise.all(writes.values());
+  }
+
+  async function setAsideUnreadable(target) {
+    if (!unreadableDrafts.has(target)) return;
+    try {
+      await fs.rename(target, `${target}.unreadable-${Date.now()}`);
+    } catch (cause) {
+      if (cause.code !== 'ENOENT') throw cause;
+    }
+    unreadableDrafts.delete(target);
+  }
 
   function draftPath(videoPath) {
     return path.join(dataDir, DRAFTS_DIR, `${draftKey(videoPath)}.json`);
@@ -74,7 +105,11 @@ export function createStorage(dataDir) {
     };
   }
 
-  async function saveSettings(partial) {
+  function saveSettings(partial) {
+    return enqueue(settingsPath, () => mergeSettings(partial));
+  }
+
+  async function mergeSettings(partial) {
     const current = await loadSettings();
     const next = {
       location: typeof partial?.location === 'string' ? partial.location : current.location,
@@ -87,31 +122,33 @@ export function createStorage(dataDir) {
     }
   }
 
+  // `null` solo si no hay borrador. Uno ilegible se avisa con StorageError.
   async function loadDraft(videoPath) {
     assertVideoPath(videoPath);
-    let raw;
+    const target = draftPath(videoPath);
+    await writes.get(target);
     try {
-      raw = await fs.readFile(draftPath(videoPath), 'utf8');
+      const draft = JSON.parse(await fs.readFile(target, 'utf8'));
+      unreadableDrafts.delete(target);
+      return draft;
     } catch (cause) {
-      if (cause.code !== 'ENOENT') {
-        console.warn(`Could not read the draft: ${cause.message}.`);
-      }
-      return null;
-    }
-
-    try {
-      return JSON.parse(raw);
-    } catch (cause) {
-      console.warn(`Could not parse the draft: ${cause.message}.`);
-      return null;
+      if (cause.code === 'ENOENT') return null;
+      unreadableDrafts.add(target);
+      throw new StorageError(`Could not read the draft: ${cause.message}.`);
     }
   }
 
   async function saveDraft(videoPath, draft) {
     assertVideoPath(videoPath);
     try {
-      await fs.mkdir(path.join(dataDir, DRAFTS_DIR), { recursive: true });
-      await writeFileAtomic(draftPath(videoPath), JSON.stringify(draft));
+      const target = draftPath(videoPath);
+      const data = JSON.stringify(draft);
+      // Todo dentro de la cola: al salir de la app se espera a lo que haya en ella.
+      await enqueue(target, async () => {
+        await fs.mkdir(path.join(dataDir, DRAFTS_DIR), { recursive: true });
+        await setAsideUnreadable(target);
+        await writeFileAtomic(target, data);
+      });
     } catch (cause) {
       throw new StorageError(`Could not save draft: ${cause.message}.`);
     }
@@ -137,7 +174,7 @@ export function createStorage(dataDir) {
     assertVideoPath(videoPath);
     const target = outputPathFor(videoPath);
     try {
-      await writeFileAtomic(target, Buffer.from(`\uFEFF${text}`, 'utf8'));
+      await enqueue(target, () => writeFileAtomic(target, Buffer.from(`\uFEFF${text}`, 'utf8')));
     } catch (cause) {
       throw new StorageError(
         `Could not save ${target}: ${cause.message}. Check that the folder is writable and that the file is not open in another program.`,
@@ -171,5 +208,6 @@ export function createStorage(dataDir) {
     shotlistExists,
     writeShotlist,
     findSiblingXml,
+    pendingWrites,
   };
 }

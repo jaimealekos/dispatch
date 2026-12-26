@@ -16,7 +16,12 @@ import { parseXmeml } from '../core/xml-shots.js';
 import { registerIpc } from './ipc.js';
 import { chooseSpellcheckLanguages } from './spellcheck.js';
 import { createStorage } from './storage.js';
-import { createTranscriber, resolveTranscriberPaths, transcriberStatus } from './transcribe.js';
+import {
+  createTranscriber,
+  removeStaleTempDirs,
+  resolveTranscriberPaths,
+  transcriberStatus,
+} from './transcribe.js';
 import { translateText } from './translate.js';
 import { createVoiceDetector } from './voice-activity.js';
 import { computeWidthChange } from './window-width.js';
@@ -132,11 +137,22 @@ if (!app.requestSingleInstanceLock()) {
     const baseDir = transcriberBaseDir();
     const transcriberPaths = resolveTranscriberPaths(baseDir);
     const voicePaths = { ...transcriberPaths, voiceTool: path.join(baseDir, VOICE_TOOL_FILE) };
+    const storage = createStorage(app.getPath('userData'));
+    removeStaleTempDirs().catch((cause) => {
+      console.warn(`Could not remove old temporary folders: ${cause.message}.`);
+    });
+    // El renderer guarda lo pendiente al cerrarse: no se sale con la escritura a medias.
+    app.on('will-quit', (event) => {
+      const pending = storage.pendingWrites();
+      if (pending === null) return;
+      event.preventDefault();
+      pending.then(() => app.quit());
+    });
     registerIpc({
       ipcMain,
       dialog,
       shell,
-      storage: createStorage(app.getPath('userData')),
+      storage,
       parseXmeml,
       readFile,
       getWindow: () => mainWindow,

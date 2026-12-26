@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 
 import {
   applyDraftToShots,
+  buildDraft,
+  loadToken,
+  orphanAnnotations,
   draftHeader,
   countAnnotated,
   textName,
@@ -117,4 +120,21 @@ test('folderOf devuelve la carpeta con / o \\ y vacío sin separador', () => {
   assert.equal(folderOf('a/b\\c'), 'a/b');
   assert.equal(folderOf('clip.mp4'), '');
   assert.equal(folderOf(''), '');
+});
+
+test('las anotaciones de cortes que ya no existen se conservan en el borrador', () => {
+  const shots = sampleShots();
+  const lost = { size: 'Close-up', description: 'Perdido' };
+  const draft = { annotations: { '0-90': lost, '90-100': { size: '', soundbite: {} }, '0-100': lost } };
+  const orphans = orphanAnnotations(shots, draft);
+  assert.deepEqual(Object.keys(orphans), ['0-90']);
+
+  const saved = buildDraft({ shots, orphans, header: {} });
+  assert.deepEqual(saved.annotations['0-90'], lost);
+  assert.equal(saved.annotations['0-100'].description, 'Uno');
+});
+
+test('loadToken distingue dos cargas seguidas de los mismos ficheros', () => {
+  const load = { video: { path: 'a.mp4' }, xml: { path: 'a.xml' } };
+  assert.notEqual(loadToken({ ...load, loadId: 1 }), loadToken({ ...load, loadId: 2 }));
 });

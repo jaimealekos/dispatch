@@ -4,7 +4,7 @@
 
 import { el, icon, tooltip, createSwitch, spinner } from './ui-kit.js';
 import { probeVideo, VideoError, classifyMediaError } from './frames.js';
-import { formatTimecode, frameSeekTime } from '../core/timecode.js';
+import { formatTimecode, frameAtTime, frameSeekTime, framesToSeconds } from '../core/timecode.js';
 import { rulerTicks } from '../core/ruler.js';
 import { soundbiteIndex } from '../core/shot-model.js';
 
@@ -145,7 +145,8 @@ export function mount(root, options) {
 
   function currentFrame() {
     if (!state.fps) return 0;
-    return Math.round(video.currentTime * state.fps);
+    const time = Number.isFinite(video.currentTime) ? Math.max(video.currentTime, 0) : 0;
+    return frameAtTime(time, state.fps);
   }
 
   function seekToFrame(frame) {
@@ -171,13 +172,12 @@ export function mount(root, options) {
   function updateTime() {
     const fps = state.fps || 1;
     const time = Number.isFinite(video.currentTime) ? Math.max(video.currentTime, 0) : 0;
-    const text = formatTimecode(time, fps);
+    const text = formatTimecode(framesToSeconds(currentFrame(), fps), fps);
     timecodeEl.textContent = text;
     timeline.setAttribute('aria-valuenow', String(time));
     timeline.setAttribute('aria-valuetext', `${text}, shot ${state.currentShot}`);
     const percent = state.totalFrames > 0 ? percentOf(currentFrame(), state.totalFrames) : 0;
     playhead.style.left = `${percent}%`;
-    hoverTime.hidden = true;
   }
 
   function updateCurrentShot(frame) {
@@ -251,15 +251,16 @@ export function mount(root, options) {
   function handlePlaybackTick(mediaTime) {
     if (!state.fps) return;
     const time = Number.isFinite(mediaTime) ? mediaTime : video.currentTime;
+    const frame = frameAtTime(Math.max(time, 0), state.fps);
     const shot = findShot(state.currentShot);
-    if (state.stopAtEnd && state.playing && shot && time >= shot.endFrame / state.fps) {
+    if (state.stopAtEnd && state.playing && shot && frame >= shot.endFrame) {
       pause();
       seekToFrame(Math.max(shot.endFrame - 1, 0));
       updateTime();
       return;
     }
     updateTime();
-    updateCurrentShot(Math.round(time * state.fps));
+    updateCurrentShot(frame);
   }
 
   // Marcas de la regla. `spread` crece cuando la mesa es más ancha que su ventana.
@@ -348,14 +349,20 @@ export function mount(root, options) {
     selectShot(target, { play: wasPlaying });
   }
 
+  // Una carga más reciente manda: la anterior ya no toca el vídeo ni la capa.
+  let loadGeneration = 0;
+
   async function load(o) {
     const { url, name } = o;
+    loadGeneration += 1;
+    const generation = loadGeneration;
     pause();
     stage.classList.remove('is-error');
     stage.classList.add('is-loading');
     showLoadingOverlay();
     try {
       const metadata = await probeVideo(url);
+      if (generation !== loadGeneration) return metadata;
       video.src = url;
       video.setAttribute('aria-label', `Video: ${name}`);
       state.loaded = true;
@@ -367,6 +374,7 @@ export function mount(root, options) {
       scheduleFrame();
       return metadata;
     } catch (error) {
+      if (generation !== loadGeneration) throw error;
       state.loaded = false;
       stage.classList.remove('is-loading');
       stage.classList.add('is-error');
@@ -456,6 +464,7 @@ export function mount(root, options) {
     if (state.totalFrames <= 0) return;
     timeline.setPointerCapture(event.pointerId);
     scrubbing = true;
+    hoverTime.hidden = true;
     seekToPointer(event);
   });
   timeline.addEventListener('pointermove', (event) => {

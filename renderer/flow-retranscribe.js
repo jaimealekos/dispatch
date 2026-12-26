@@ -3,6 +3,7 @@
 
 import { languageCodeFromName, languageNameFromCode } from '../core/languages.js';
 import { bannerCopy, soundbiteCount } from './feedback.js';
+import { loadToken as tokenOf } from './state.js';
 
 // Crea el flujo. `ctx` lo monta app.js con los módulos ya enlazados:
 //   state, banner, bannerRegion, toasts, announce, refreshAll,
@@ -22,7 +23,7 @@ export function createRetranscribeFlow(ctx) {
 
   // Identidad de la carga: si cambia el vídeo o el XML, la cola se para en silencio.
   function loadToken() {
-    return `${state.video?.path ?? ''}\u0000${state.xml?.path ?? ''}`;
+    return tokenOf(state);
   }
 
   function hasVideo() {
@@ -134,7 +135,7 @@ export function createRetranscribeFlow(ctx) {
     })();
   }
 
-  function reportFailures(failures) {
+  function reportFailures(failures, token) {
     const copy = bannerCopy('retranscribe-failed', { failures });
     // Con un error visible, el aviso no se muestra (manda el existente): se anuncia a mano.
     const hidden = ctx.banner.current() === 'error';
@@ -145,7 +146,7 @@ export function createRetranscribeFlow(ctx) {
         label: 'Try again',
         onClick: () => {
           ctx.banner.clear();
-          return retryQueue(failures);
+          return retryQueue(failures, token);
         },
       },
     });
@@ -164,7 +165,7 @@ export function createRetranscribeFlow(ctx) {
     if (run.stale) return;
 
     if (run.failures.length > 0) {
-      reportFailures(run.failures);
+      reportFailures(run.failures, run.token);
       return;
     }
     // Todo descartado o saltado no es «algo hecho»: sin toast de éxito.
@@ -266,13 +267,23 @@ export function createRetranscribeFlow(ctx) {
     return run;
   }
 
-  function retryQueue(failures) {
+  // Con otra cola en marcha, los fallos se suman a ella: nunca dos a la vez. Un plano que
+  // ya está en ella se deja como esté: su petición es más reciente.
+  function retryQueue(failures, token) {
+    if (loadToken() !== token) return;
     const entries = failures.map((failure) =>
       failure.step === 'translate'
         ? { number: failure.number, step: 'translate' }
         : { number: failure.number, step: 'transcribe', code: failure.code },
     );
-    return startRun(entries, loadToken());
+    if (!currentRun?.active) return startRun(entries, token);
+    const queued = new Set([currentRun.current, ...currentRun.entries.map((entry) => entry.number)]);
+    const missing = entries.filter((entry) => !queued.has(entry.number));
+    currentRun.entries.push(...missing.map((entry) => ({ code: null, ...entry })));
+    currentRun.transcribeTotal += missing.filter((entry) => entry.step === 'transcribe').length;
+    updateTranscribeProgress(currentRun);
+    paintQueued(currentRun);
+    wake(currentRun);
   }
 
   // Añade un plano a la cola: cambia el código si ya espera y lo repite al final si
@@ -320,8 +331,20 @@ export function createRetranscribeFlow(ctx) {
     enqueue(number, code);
   }
 
+  // Otra carga: la cola en marcha deja de contar y suelta la interfaz. La transcripción
+  // que ya corre termina sola y su resultado se descarta.
+  function cancelForNewLoad() {
+    generation += 1;
+    running = false;
+    currentRun = null;
+    ctx.setProgress(null);
+    ctx.setProcessing(null, null);
+    ctx.setQueued([]);
+  }
+
   return {
     onLanguageCommit,
+    cancelForNewLoad,
     isRunning() {
       return running;
     },

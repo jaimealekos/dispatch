@@ -79,7 +79,7 @@ Sin dependencias circulares.
 Punto de entrada: `main/main.js` (campo `main` del package.json) → carga `renderer/index.html` → `renderer/app.js`.
 Configuración: constantes en `core/config.js` (ver contrato de `shot-model`); ajustes del usuario (Location y Source recordados) y borradores en `app.getPath('userData')`.
 Flujo de datos: el renderer llama a `window.dsw` (preload) para todo lo que toca disco o diálogos; nunca usa Node directamente. `app.js` guarda el estado (`video`, `xml`, `header`, `shots`, `selected`) y cada panel recibe sus datos y callbacks por su `mount()`; ningún panel conoce a otro.
-Pruebas de integración previstas: (a) `core` de punta a punta: XML sintético → `createShots` → anotar → `buildShotlist` → texto esperado carácter a carácter; (b) `storage` + `shot-model`: anotaciones → borrador → recarga → mismas anotaciones; (c) comprobación manual contra los dos ejemplos reales de AFP (`\\amparitoroca\ARCHIVO\EXPORT\AFP\...`): número de cortes y cifras IMAGES/soundbite esperadas (26 cortes, `03:03`; 28 cortes, `02:52`); (d) arranque de la app Electron y captura de pantalla.
+Pruebas de integración previstas: (a) `core` de punta a punta: XML sintético → `createShots` → anotar → `buildShotlist` → texto esperado carácter a carácter; (b) `storage` + `shot-model`: anotaciones → borrador → recarga → mismas anotaciones; (c) comprobación manual contra los dos ejemplos reales de AFP: número de cortes y cifras IMAGES/soundbite esperadas (26 cortes, `03:03`; 28 cortes, `02:52`); (d) arranque de la app Electron y captura de pantalla.
 
 ## Interfaz de usuario
 Dos pantallas en una ventana (mín. 1280×700, inicial 1760×900 limitada al área de trabajo de la pantalla; menú nativo oculto):
@@ -98,3 +98,11 @@ Estilo: minimalista, oscuro por defecto con soporte de tema claro del sistema; l
 - Salida UTF-8 con BOM, LF — elegido por el usuario; los ejemplos antiguos son Windows-1252 y no se replican.
 - Un solo movimiento de cámara por plano (desplegable con «None») — así lo pidió el usuario.
 - Género (man/woman) obligatorio sin valor por defecto, para no inventar un dato de una persona; edad solo dígitos (se escribe `N years`).
+
+## Cargas, guardado y colas
+- Cada carga de vídeo o XML tiene un número (`state.loadId`). `loadToken(state)` la identifica: todo proceso asíncrono lo guarda al empezar y descarta su resultado si ha cambiado.
+- Antes de vaciar los planos se guarda lo pendiente (`flushAutosave`), y lo mismo al cerrar la ventana. Después se cancelan las colas y el selector de entrevistas de la carga anterior.
+- Las anotaciones cuyo corte no existe en el XML cargado (`state.orphans`) se conservan en el borrador y vuelven si el corte reaparece.
+- Un borrador ilegible o que no se puede guardar se avisa en el banner; nunca se pisa sin apartarlo antes.
+- Solo hay una cola de transcripción a la vez: un reintento espera a la que esté en marcha o se suma a ella. Ninguna sustituye lo que el usuario haya escrito mientras tanto.
+- Transiciones del XML: entre dos clips, el corte lo marca la alineación de la transición; en un fundido desde o hacia negro, el clip llega hasta el borde de la transición. Las pistas desactivadas se ignoran.

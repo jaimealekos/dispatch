@@ -4,7 +4,7 @@ export const APP_NAME = 'Dispatch';
 
 // Textos de la ventana «Acerca de», bajo el letrero.
 export const ABOUT = {
-  tagline: 'Express dopesheet writer for news agency packages',
+  tagline: 'Express dopesheet writer for news agency video packages',
   creditsTitle: 'Credits',
   author: 'Jaime Alekos Miralles',
   role: 'Idea, design and direction',

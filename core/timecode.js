@@ -45,6 +45,16 @@ export function frameSeekTime(frame, fps) {
   return (frame + 0.5) / fps;
 }
 
+// Holgura, en fotogramas, para los instantes que el reproductor redondea a microsegundos.
+const FRAME_TOLERANCE = 0.01;
+
+// Fotograma que se está viendo en un instante: inversa de frameSeekTime.
+export function frameAtTime(seconds, fps) {
+  assertValidAmount(seconds, 'seconds');
+  assertValidFps(fps);
+  return Math.floor(seconds * fps + FRAME_TOLERANCE);
+}
+
 // Duración en formato 'MM:SS', con minutos sin límite de 59 y dos dígitos como mínimo.
 export function formatDuration(seconds) {
   assertValidAmount(seconds, 'seconds');

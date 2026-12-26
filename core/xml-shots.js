@@ -42,21 +42,91 @@ function findSequence(node) {
   return null;
 }
 
-// Un clipitem está activo si su enabled no es exactamente FALSE.
-function isActive(clipitem) {
-  return String(clipitem.enabled ?? '').trim().toUpperCase() !== 'FALSE';
+// Un clipitem o una pista están activos si su enabled no es exactamente FALSE.
+function isActive(node) {
+  return String(node.enabled ?? '').trim().toUpperCase() !== 'FALSE';
 }
 
-// Resuelve los -1 de transición: start usa el fin del corte anterior y end el inicio del siguiente.
-function resolveCuts(clipitems) {
-  let hasTransition = false;
+// Hijos con esa etiqueta en un nodo del árbol ordenado de fast-xml-parser.
+function orderedChildren(nodes, tag) {
+  return nodes.filter((node) => node[tag] !== undefined).map((node) => node[tag]);
+}
 
-  const cuts = clipitems.map((clipitem) => {
-    const startFrame = toInteger(clipitem.start, 0);
-    const endFrame = toInteger(clipitem.end, 0);
-    if (startFrame === -1 || endFrame === -1) hasTransition = true;
-    return { startFrame, endFrame };
+// Primera secuencia del árbol ordenado, con el mismo criterio que findSequence.
+function findOrderedSequence(nodes) {
+  const [direct] = orderedChildren(nodes, 'sequence');
+  if (direct) return direct;
+  for (const node of nodes) {
+    for (const [tag, children] of Object.entries(node)) {
+      if (tag === ':@' || !Array.isArray(children)) continue;
+      const found = findOrderedSequence(children);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// Clips y transiciones de una pista en el orden del documento, que el árbol normal pierde.
+function orderedTrackItems(xmlText, trackIndex) {
+  const root = new XMLParser({ preserveOrder: true, parseTagValue: false }).parse(xmlText);
+  let nodes = findOrderedSequence(root) ?? [];
+  for (const tag of ['media', 'video']) nodes = orderedChildren(nodes, tag)[0] ?? [];
+  const track = orderedChildren(nodes, 'track')[trackIndex] ?? [];
+  const items = [];
+  for (const node of track) {
+    if (node.clipitem) items.push({ kind: 'clip' });
+    if (node.transitionitem) {
+      const text = (tag) => orderedChildren(node.transitionitem, tag)[0]?.[0]?.['#text'];
+      items.push({
+        kind: 'transition',
+        start: toInteger(text('start'), -1),
+        end: toInteger(text('end'), -1),
+        alignment: String(text('alignment') ?? '').trim().toLowerCase(),
+      });
+    }
+  }
+  return items;
+}
+
+// Fotograma del corte dentro de una transición entre dos clips, según su alineación.
+function cutInTransition({ start, end, alignment }) {
+  if (alignment.startsWith('start')) return start;
+  if (alignment.startsWith('end')) return end;
+  return Math.round((start + end) / 2);
+}
+
+// Sustituye los -1 por la posición de la transición vecina. Entre dos clips manda la
+// alineación; en un fundido desde o hacia negro, el clip llega hasta el borde de la transición.
+function applyTransitions(clipitems, items) {
+  const resolved = clipitems.map((clipitem) => ({ ...clipitem }));
+  let clipIndex = -1;
+  items.forEach((item, position) => {
+    if (item.kind === 'clip') {
+      clipIndex += 1;
+      return;
+    }
+    if (item.start < 0 || item.end < 0) return;
+    const before = items[position - 1]?.kind === 'clip' ? resolved[clipIndex] : null;
+    const after = items[position + 1]?.kind === 'clip' ? resolved[clipIndex + 1] : null;
+    const endsHere = before && toInteger(before.end, 0) === -1;
+    const startsHere = after && toInteger(after.start, 0) === -1;
+    const shared = endsHere && startsHere;
+    if (endsHere) before.end = shared ? cutInTransition(item) : item.end;
+    if (startsHere) after.start = shared ? cutInTransition(item) : item.start;
   });
+  return resolved;
+}
+
+function touchesTransition(clipitem) {
+  return toInteger(clipitem.start, 0) === -1 || toInteger(clipitem.end, 0) === -1;
+}
+
+// Resuelve los -1 que ninguna transición explica: start usa el fin del corte anterior y end el inicio del siguiente.
+function resolveCuts(clipitems) {
+  const cuts = clipitems.map((clipitem) => ({
+    startFrame: toInteger(clipitem.start, 0),
+    endFrame: toInteger(clipitem.end, 0),
+  }));
 
   for (let i = 0; i < cuts.length; i += 1) {
     if (cuts[i].startFrame === -1) {
@@ -71,13 +141,14 @@ function resolveCuts(clipitems) {
     }
   }
 
-  return { cuts, hasTransition };
+  return cuts;
 }
 
 function findVideoTrack(sequence) {
   const tracks = sequence.media?.video?.track ?? [];
 
   for (let index = 0; index < tracks.length; index += 1) {
+    if (!isActive(tracks[index])) continue;
     const clipitems = tracks[index].clipitem ?? [];
     if (clipitems.some(isActive)) {
       return { index, clipitems };
@@ -134,8 +205,11 @@ export function parseXmeml(xmlText) {
     throw new XmlShotsError('The XML has no video clips on any track.');
   }
 
-  const activeClips = videoTrack.clipitems.filter(isActive);
-  const { cuts: resolvedCuts, hasTransition } = resolveCuts(activeClips);
+  const hasTransition = videoTrack.clipitems.filter(isActive).some(touchesTransition);
+  const placedClips = hasTransition
+    ? applyTransitions(videoTrack.clipitems, orderedTrackItems(xmlText, videoTrack.index))
+    : videoTrack.clipitems;
+  const resolvedCuts = resolveCuts(placedClips.filter(isActive));
 
   const cuts = resolvedCuts
     .map((cut) => ({

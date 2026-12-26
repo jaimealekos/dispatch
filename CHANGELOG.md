@@ -2,6 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [2.0.1] - 2026-12-26
+
+### Changed
+- New tagline in the About window.
+
+### Fixed
+- Annotations written just before loading another file or closing the app are no longer lost.
+- Loading another XML keeps the annotations of the cuts it does not contain; they come back with the original one.
+- A damaged draft is reported and kept aside instead of being silently replaced. Failed autosaves are reported too.
+- Cuts with transitions and fades start and end where the XML says. Disabled video tracks are ignored.
+- Loading another video while transcribing, translating or generating no longer mixes the two reports.
+- Background transcription never replaces text or a language you typed in the meantime. "Try again" keeps the chosen language.
+- Transcription works when the app is in a folder with accents in its name.
+- The player no longer rounds to the next frame near a cut.
+- Arrow keys on the thumbnails move to the right shot; `Space` also plays from the ruler and the thumbnails.
+- Keyboard focus stays inside dialogs, and shortcuts do nothing behind them.
+- Dropping the video and the XML together on a drop zone loads both.
+
 ## [2.0.0] - 2026-12-26
 
 ### Changed
@@ -42,6 +60,7 @@ First public release.
 - Translation Spanish ⇄ English; Translate all.
 - Live preview, autosaved drafts, agency `.txt` output.
 
+[2.0.1]: https://github.com/jaimealekos/dispatch/releases/tag/v2.0.1
 [2.0.0]: https://github.com/jaimealekos/dispatch/releases/tag/v2.0.0
 [1.1.1]: https://github.com/jaimealekos/dispatch/releases/tag/v1.1.1
 [1.1.0]: https://github.com/jaimealekos/dispatch/releases/tag/v1.1.0

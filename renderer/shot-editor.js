@@ -270,13 +270,18 @@ export function mount(root, o) {
   });
   // Valor de Language al enfocar: el `change` compara contra él.
   let languageAtFocus = null;
+  // El usuario ha escrito en Language y aún no se ha confirmado el cambio.
+  let languageEdited = false;
   const languageField = createField({
     kind: 'input',
     id: 'shot-editor-language',
     label: 'Language',
     required: true,
     placeholder: 'e.g. Spanish',
-    onInput: (value) => o.onPatch(state.number, { soundbite: { language: value } }),
+    onInput: (value) => {
+      languageEdited = true;
+      o.onPatch(state.number, { soundbite: { language: value } });
+    },
   });
   languageField.control.setAttribute('list', 'shot-editor-language-list');
   languageField.root.appendChild(
@@ -288,12 +293,16 @@ export function mount(root, o) {
   );
   languageField.control.addEventListener('focus', () => {
     languageAtFocus = languageField.control.value;
+    languageEdited = false;
   });
-  languageField.control.addEventListener('change', () => {
+  languageField.control.addEventListener('change', commitLanguage);
+
+  function commitLanguage() {
     if (languageAtFocus === null) return;
+    languageEdited = false;
     const value = languageField.control.value;
     if (value !== languageAtFocus) o.onLanguageCommit?.(state.number, languageAtFocus, value);
-  });
+  }
   const genderField = createSegmented({
     id: 'shot-editor-gender',
     label: 'Gender',
@@ -579,6 +588,13 @@ export function mount(root, o) {
     const sameShot = state.shot !== null && state.number === next.number;
     if (!sameShot) clearLanguageFlash();
     const previouslyFocused = focusedKey();
+    // Con un atajo se cambia de plano sin salir del campo: el navegador no lanza `change`.
+    const languageKeepsFocus = !sameShot && previouslyFocused === 'language';
+    const pendingLanguage =
+      languageKeepsFocus && languageEdited
+        ? { number: state.number, from: languageAtFocus, to: languageField.control.value }
+        : null;
+    if (languageKeepsFocus) languageEdited = false;
 
     state.shots = next.shots;
     state.number = next.number;
@@ -617,6 +633,7 @@ export function mount(root, o) {
     syncValue(nameField, shot.soundbite.name);
     syncValue(professionField, shot.soundbite.profession);
     syncValue(languageField, shot.soundbite.language);
+    if (languageKeepsFocus) languageAtFocus = shot.soundbite.language;
     syncValue(translationField, shot.soundbite.translation);
     syncValue(originalField, shot.soundbite.original);
 
@@ -656,6 +673,11 @@ export function mount(root, o) {
       previouslyFocused === 'interview' ||
       fields[previouslyFocused].group === visibleGroup;
     if (previouslyFocused !== null && !stillVisible) focusGroupStart(visibleGroup);
+
+    // Al final: puede abrir un diálogo, que debe quedarse con el foco.
+    if (pendingLanguage && pendingLanguage.from !== pendingLanguage.to) {
+      o.onLanguageCommit?.(pendingLanguage.number, pendingLanguage.from, pendingLanguage.to);
+    }
   }
 
   function focusFirstMissing() {

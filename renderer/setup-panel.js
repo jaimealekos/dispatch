@@ -164,8 +164,8 @@ function buildDropzone(kind, o) {
   section.addEventListener('drop', (event) => {
     event.preventDefault();
     clearDragover();
-    const dropped = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-    if (dropped) o.onDropFiles(kind, dropped);
+    const dropped = [...(event.dataTransfer?.files ?? [])];
+    if (dropped.length > 0) o.onDropFiles(dropped);
   });
 
   function apply(state) {

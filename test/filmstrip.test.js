@@ -320,3 +320,16 @@ test('la pista de texto se llena al anotar', () => {
   filmstrip.refreshStatus(updateShot(shots, 1, { description: 'Police officers block the street' }));
   assert.equal(collectByClass(card, 'shot-card__line').length, 2);
 });
+
+test('la flecha derecha pasa al plano siguiente, sin saltarse ninguno', () => {
+  const selected = [];
+  globalThis.document = fakeDocument();
+  const root = new Node('div');
+  const filmstrip = mountFilmstrip(root, { onSelect: (number) => selected.push(number) });
+  filmstrip.setShots(untranscribedShots(), 25, 400);
+  const [list] = collectByClass(root, 'filmstrip__list');
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+    for (const handler of list._listeners.get('keydown')) handler({ key, preventDefault() {} });
+  }
+  assert.deepEqual(selected, [2, 3, 2]);
+});

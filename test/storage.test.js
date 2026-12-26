@@ -80,17 +80,20 @@ test('saveDraft y loadDraft: ida y vuelta, ruta distinta y capitalización', asy
   assert.equal(await storage.loadDraft(path.join(dir, 'videos', 'Otro.mp4')), null);
 });
 
-test('loadDraft: fichero corrupto avisa y devuelve null', async (t) => {
+test('loadDraft: un borrador ilegible da error y el siguiente guardado lo aparta sin perderlo', async (t) => {
   const dir = await makeDataDir(t);
   const video = path.join(dir, 'Mani.mp4');
   const key = createHash('sha1').update(path.resolve(video).toLowerCase()).digest('hex');
   await mkdir(path.join(dir, 'drafts'), { recursive: true });
   await writeFile(path.join(dir, 'drafts', `${key}.json`), 'no-json');
-  const warnings = spyConsoleWarn(t);
   const storage = createStorage(dir);
 
-  assert.equal(await storage.loadDraft(video), null);
-  assert.equal(warnings.length, 1);
+  await assert.rejects(storage.loadDraft(video), StorageError);
+  await storage.saveDraft(video, { nuevo: true });
+
+  assert.deepEqual(await storage.loadDraft(video), { nuevo: true });
+  const kept = (await readdir(path.join(dir, 'drafts'))).find((name) => name.includes('.unreadable-'));
+  assert.equal(await readFile(path.join(dir, 'drafts', kept), 'utf8'), 'no-json');
 });
 
 test('outputPathFor: misma carpeta y nombre base con extensión .txt', async (t) => {
@@ -225,4 +228,19 @@ test('videoPath vacío o no cadena lanza StorageError en cualquier función', as
   await assert.rejects(() => storage.shotlistExists('   '), /A video path is required\./);
   await assert.rejects(() => storage.writeShotlist('', 'texto'), /A video path is required\./);
   await assert.rejects(() => storage.findSiblingXml(''), /A video path is required\./);
+});
+
+test('saveSettings: guardados solapados no se pisan ni pierden campos', async (t) => {
+  const dir = await makeDataDir(t);
+  const storage = createStorage(dir);
+  const saves = [];
+  for (let index = 0; index < 20; index += 1) {
+    saves.push(storage.saveSettings({ source: `S${index}` }), storage.saveSettings({ location: `L${index}` }));
+  }
+  assert.notEqual(storage.pendingWrites(), null);
+  await Promise.all(saves);
+  await storage.pendingWrites();
+
+  assert.deepEqual(await storage.loadSettings(), { location: 'L19', source: 'S19' });
+  assert.equal(storage.pendingWrites(), null);
 });

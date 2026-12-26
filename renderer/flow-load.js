@@ -7,7 +7,13 @@ import { formatTimecode } from '../core/timecode.js';
 import { baseName, videoMeta, xmlMeta, classifyDrop, isFileDrag } from './setup-panel.js';
 import { bannerCopy } from './feedback.js';
 import { extractFrames } from './frames.js';
-import { applyDraftToShots, draftHeader, hasAnnotations, countAnnotated } from './state.js';
+import {
+  applyDraftToShots,
+  draftHeader,
+  hasAnnotations,
+  countAnnotated,
+  orphanAnnotations,
+} from './state.js';
 
 // Crea el flujo de carga. `ctx` lo monta app.js con los módulos ya enlazados.
 export function createLoadFlow(ctx) {
@@ -19,6 +25,15 @@ export function createLoadFlow(ctx) {
   // Contador de generación de carga: cualquier carga nueva lo incrementa y las
   // anteriores abandonan en cuanto retoman de un await.
   let generation = 0;
+
+  // Guarda lo pendiente antes de vaciar los planos y descarta lo que siga en marcha.
+  function beginLoad() {
+    ctx.flushAutosave();
+    generation += 1;
+    state.loadId = generation;
+    ctx.onLoadStart();
+    return generation;
+  }
 
   function cancelFrames() {
     if (frameAbort) {
@@ -40,6 +55,7 @@ export function createLoadFlow(ctx) {
       home.setState('xml', { status: 'empty' });
     }
     state.shots = [];
+    state.orphans = {};
     state.selected = 0;
     state.showErrors = false;
     filmstrip.setShots([], 25, 0);
@@ -49,8 +65,10 @@ export function createLoadFlow(ctx) {
 
   // Carga un vídeo por ruta y, si procede, su XML hermano.
   async function loadVideo(path, o = {}) {
-    const token = ++generation;
+    const token = beginLoad();
     resetForVideo();
+    state.header = ctx.defaultHeader();
+    headerFields.setHeader(state.header);
     banner.clear();
     state.video = { path, name: baseName(path), url: '', duration: 0, width: 0, height: 0, loaded: false };
     home.setState('video', { status: 'loading' });
@@ -85,11 +103,12 @@ export function createLoadFlow(ctx) {
 
   // Carga un XML por ruta y, si ya hay vídeo, prepara el espacio de trabajo.
   async function loadXml(path, o = {}) {
-    const token = ++generation;
+    const token = beginLoad();
     cancelFrames();
     banner.clear();
     state.xml = { path, name: baseName(path), parsed: null, foundNextToVideo: Boolean(o.foundNextToVideo) };
     state.shots = [];
+    state.orphans = {};
     state.selected = 0;
     state.showErrors = false;
     filmstrip.setShots([], 25, 0);
@@ -146,14 +165,16 @@ export function createLoadFlow(ctx) {
         ctx.homeStatus.hidden = true;
       }
 
+      let mismatch = null;
       if (checkVideoMatch(parsed, state.video.duration)) {
-        banner.showWarning({
+        mismatch = {
           ...bannerCopy('mismatch', {
             xmlTime: formatTimecode(parsed.totalFrames / parsed.fps, parsed.fps),
             videoTime: formatTimecode(state.video.duration, parsed.fps),
           }),
           action: { label: 'Examinar XML', onClick: () => pick('xml') },
-        });
+        };
+        banner.showWarning(mismatch);
       } else if (banner.current() === 'warning') {
         banner.clear();
       }
@@ -174,7 +195,7 @@ export function createLoadFlow(ctx) {
       state.shots = createShots(parsed.cuts);
       state.selected = state.shots.length > 0 ? state.shots[0].number : 0;
 
-      const draftRestored = await restoreDraft(token);
+      const draftRestored = await restoreDraft(token, mismatch);
       if (token !== generation) return;
 
       player.setShots(state.shots, parsed.fps, parsed.totalFrames);
@@ -197,17 +218,25 @@ export function createLoadFlow(ctx) {
 
   // Recupera las anotaciones (y la cabecera) guardadas para este vídeo.
   // Devuelve si había borrador: la detección automática de entrevistas no actúa entonces.
-  async function restoreDraft(token) {
+  // `mismatch` es el aviso de duración ya visible: el del borrador lo incluye, no lo tapa.
+  async function restoreDraft(token, mismatch) {
     let draft = null;
     try {
       draft = await dsw.loadDraft(state.video.path);
     } catch (error) {
-      console.warn(`Could not load the draft: ${error.message}`);
+      if (token !== generation) return false;
+      const copy = bannerCopy('draft-unreadable', { detail: error.message });
+      banner.showWarning({
+        title: copy.title,
+        detail: mismatch ? `${copy.detail} ${mismatch.title}` : copy.detail,
+        action: mismatch?.action,
+      });
       return false;
     }
     if (token !== generation) return false;
     if (!draft) return false;
 
+    state.orphans = orphanAnnotations(state.shots, draft);
     state.shots = applyDraftToShots(state.shots, draft);
     const header = draftHeader(draft);
     if (header && (header.location !== '' || header.date !== '' || header.source !== '')) {
@@ -272,11 +301,11 @@ export function createLoadFlow(ctx) {
     }
   }
 
-  async function onDropFiles(_kind, file) {
+  async function onDropFiles(files) {
     try {
-      await handleDroppedFiles([file]);
+      await handleDroppedFiles(files);
     } catch (error) {
-      console.warn(`Could not load the dropped file: ${error.message}`);
+      console.warn(`Could not load the files dropped on the zone: ${error.message}`);
     }
   }
 

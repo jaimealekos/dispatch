@@ -9,17 +9,21 @@ import { detectInterviewStart, voiceFractions } from '../core/interview-detect.j
 import { languageNameFromCode } from '../core/languages.js';
 import { setInterview, updateShot } from '../core/shot-model.js';
 import { bannerCopy, soundbiteCount } from './feedback.js';
+import { loadToken as tokenOf } from './state.js';
 
 // Crea el flujo. `ctx` lo monta app.js con los módulos ya enlazados:
 //   state, banner, bannerRegion, toasts, announce, commit, refreshAll,
 //   openPicker, voiceActivity, voiceAvailable, transcribeShot, translateShot,
-//   transcriberAvailable, setProgress, setProcessing, setQueued.
+//   transcriberAvailable, setProgress, setProcessing, setQueued,
+//   syncPlayerShots (el reproductor recibe las marcas nuevas).
 export function createAutoInterviewsFlow(ctx) {
   const { state } = ctx;
   // La cola confirmada y en marcha (de la confirmación al final).
   let running = false;
-  // El selector está en marcha: de la detección de voz hasta que se cierra.
-  let picking = false;
+  // Fin de la cola en marcha, para que un reintento espere su turno.
+  let queueEnd = Promise.resolve();
+  // Selector en marcha, de la detección de voz hasta que se cierra. Otra carga lo aborta.
+  let picking = null;
   // Número de la última cola: una cola vieja que termina tarde no toca la interfaz
   // de la nueva ni baja su `running`.
   let generation = 0;
@@ -30,7 +34,7 @@ export function createAutoInterviewsFlow(ctx) {
 
   // Identidad de la carga: si cambia el vídeo o el XML, la cola se para en silencio.
   function loadToken() {
-    return `${state.video?.path ?? ''}\u0000${state.xml?.path ?? ''}`;
+    return tokenOf(state);
   }
 
   function lastNumber() {
@@ -38,13 +42,14 @@ export function createAutoInterviewsFlow(ctx) {
   }
 
   function beginPicking() {
-    picking = true;
+    picking = new AbortController();
     ctx.refreshAll?.();
+    return picking;
   }
 
-  function endPicking() {
-    if (!picking) return;
-    picking = false;
+  function endPicking(pick) {
+    if (picking !== pick) return;
+    picking = null;
     ctx.refreshAll?.();
   }
 
@@ -76,7 +81,7 @@ export function createAutoInterviewsFlow(ctx) {
     }
   }
 
-  function reportFailures(failures) {
+  function reportFailures(failures, token) {
     const copy = bannerCopy('interview-queue-failed', { failures });
     // Con un error visible, el aviso no se muestra (manda el existente): se anuncia a mano.
     const hidden = ctx.banner.current() === 'error';
@@ -87,7 +92,7 @@ export function createAutoInterviewsFlow(ctx) {
         label: 'Try again',
         onClick: () => {
           ctx.banner.clear();
-          return retryQueue(failures);
+          return retryQueue(failures, token);
         },
       },
     });
@@ -179,7 +184,7 @@ export function createAutoInterviewsFlow(ctx) {
       paintProcessing();
 
       const transcribeOptions = entry.code
-        ? { quiet: true, language: entry.code }
+        ? { quiet: true, language: entry.code, keepOriginal: true }
         : { quiet: true };
       const result = await ctx.transcribeShot(entry.number, transcribeOptions);
       transcribingNumber = null;
@@ -189,7 +194,12 @@ export function createAutoInterviewsFlow(ctx) {
       }
       if (result.status === 'done') doneSteps += 1;
       if (result.status === 'failed') {
-        failures.push({ number: entry.number, step: 'transcribe', error: result.error });
+        failures.push({
+          number: entry.number,
+          step: 'transcribe',
+          error: result.error,
+          code: entry.code ?? null,
+        });
       } else if (result.status === 'done' || result.status === 'skipped') {
         launchTranslation(entry.number);
       }
@@ -214,7 +224,7 @@ export function createAutoInterviewsFlow(ctx) {
     if (stale) return;
 
     if (failures.length > 0) {
-      reportFailures(failures);
+      reportFailures(failures, token);
       return;
     }
     // Todo saltado o descartado no es «algo hecho»: sin toast de éxito.
@@ -233,7 +243,8 @@ export function createAutoInterviewsFlow(ctx) {
     running = true;
     ctx.refreshAll?.();
     try {
-      await runQueue(entries, token, queueGeneration);
+      queueEnd = runQueue(entries, token, queueGeneration);
+      await queueEnd;
     } finally {
       if (queueGeneration === generation) {
         running = false;
@@ -242,9 +253,12 @@ export function createAutoInterviewsFlow(ctx) {
     }
   }
 
-  async function retryQueue(failures) {
-    const entries = failures.map((failure) => ({ number: failure.number, step: failure.step }));
-    return startQueue(entries, loadToken());
+  // Nunca dos colas a la vez: el reintento espera a que termine la que esté en marcha.
+  async function retryQueue(failures, token) {
+    while (running) await queueEnd;
+    if (loadToken() !== token) return;
+    const entries = failures.map(({ number, step, code = null }) => ({ number, step, code }));
+    return startQueue(entries, token);
   }
 
   // Aplica el límite y las marcas del selector y, con lo elegido, arranca la cola.
@@ -267,6 +281,7 @@ export function createAutoInterviewsFlow(ctx) {
       state.shots = updateShot(state.shots, number, { soundbite: { language: name } });
     }
 
+    ctx.syncPlayerShots();
     ctx.commit();
     ctx.refreshAll();
     if (result.transcribe.length === 0) return;
@@ -281,7 +296,7 @@ export function createAutoInterviewsFlow(ctx) {
   }
 
   // Abre el selector y aplica lo elegido. Al cerrarse el selector termina la espera.
-  async function openPickerFor(first, voices, available, token, mode) {
+  async function openPickerFor(pick, first, voices, available, token, mode) {
     const result = await ctx.openPicker({
       shots: state.shots,
       fps: state.xml.parsed.fps,
@@ -289,8 +304,9 @@ export function createAutoInterviewsFlow(ctx) {
       voices,
       transcriberAvailable: available,
       mode,
+      signal: pick.signal,
     });
-    endPicking();
+    endPicking(pick);
     await applyResult(result, token);
   }
 
@@ -304,7 +320,7 @@ export function createAutoInterviewsFlow(ctx) {
 
     const token = loadToken();
     const available = ctx.transcriberAvailable();
-    beginPicking();
+    const pick = beginPicking();
     try {
       const voices = await voicesFor(token);
       if (loadToken() !== token) return;
@@ -317,9 +333,9 @@ export function createAutoInterviewsFlow(ctx) {
       );
       if (first === null) return;
 
-      await openPickerFor(first, voices, available, token, 'auto');
+      await openPickerFor(pick, first, voices, available, token, 'auto');
     } finally {
-      endPicking();
+      endPicking(pick);
     }
   }
 
@@ -330,7 +346,7 @@ export function createAutoInterviewsFlow(ctx) {
 
     const token = loadToken();
     const available = ctx.transcriberAvailable();
-    beginPicking();
+    const pick = beginPicking();
     try {
       const voices = await voicesFor(token);
       if (loadToken() !== token) return;
@@ -346,20 +362,33 @@ export function createAutoInterviewsFlow(ctx) {
           );
       const first = detected ?? lastNumber() + 1;
 
-      await openPickerFor(first, voices, available, token, 'manual');
+      await openPickerFor(pick, first, voices, available, token, 'manual');
     } finally {
-      endPicking();
+      endPicking(pick);
     }
+  }
+
+  // Otra carga: la cola en marcha deja de contar y suelta la interfaz. La transcripción
+  // que ya corre termina sola y su resultado se descarta.
+  function cancelForNewLoad() {
+    picking?.abort();
+    picking = null;
+    generation += 1;
+    running = false;
+    ctx.setProgress(null);
+    ctx.setProcessing(null, null);
+    ctx.setQueued([]);
   }
 
   return {
     onWorkspaceReady,
+    cancelForNewLoad,
     openManual,
     isRunning() {
       return running;
     },
     isPicking() {
-      return picking;
+      return picking !== null;
     },
   };
 }

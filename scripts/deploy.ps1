@@ -22,10 +22,26 @@ $raiz = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($Destino)) {
     throw 'El parametro -Destino no puede estar vacio.'
 }
-$destinoCompleto = [System.IO.Path]::GetFullPath($Destino)
-if ($destinoCompleto -eq [System.IO.Path]::GetPathRoot($destinoCompleto)) {
-    throw "El destino no puede ser la raiz de una unidad: $Destino"
+if ([string]::IsNullOrWhiteSpace($Compilacion)) {
+    throw 'El parametro -Compilacion no puede estar vacio.'
 }
+
+# /MIR borra lo que no este en el origen: solo se admite una carpeta que no exista, este
+# vacia o contenga alguna de las marcas de un despliegue anterior.
+function Assert-CarpetaReemplazable([string]$Ruta, [string[]]$Marcas) {
+    $completa = [System.IO.Path]::GetFullPath($Ruta)
+    if ($completa -eq [System.IO.Path]::GetPathRoot($completa)) {
+        throw "No puede ser la raiz de una unidad: $Ruta"
+    }
+    if (-not (Test-Path -LiteralPath $completa)) { return }
+    if (-not (Get-ChildItem -LiteralPath $completa -Force | Select-Object -First 1)) { return }
+    foreach ($marca in $Marcas) {
+        if (Test-Path -LiteralPath (Join-Path $completa $marca)) { return }
+    }
+    throw "La carpeta $completa tiene ficheros y no es de un despliegue anterior: se borrarian. Elige otra."
+}
+Assert-CarpetaReemplazable $Destino @('Dispatch.exe', 'DopesheetWriter.exe')
+Assert-CarpetaReemplazable $Compilacion @('scripts\deploy.ps1')
 
 # Las herramientas de transcripcion (vendor\transcriber) deben existir antes de copiar el proyecto.
 $whisperCli = Join-Path $raiz 'vendor\transcriber\whisper\whisper-cli.exe'
@@ -82,7 +98,9 @@ try {
     Write-Host "Despliegue completado en $Destino."
 
     if ($Zip -ne '') {
-        $zipCompleto = [System.IO.Path]::GetFullPath((Join-Path $raiz $Zip))
+        # Una ruta relativa cuenta desde la raiz del repositorio.
+        $zipRuta = if ([System.IO.Path]::IsPathRooted($Zip)) { $Zip } else { Join-Path $raiz $Zip }
+        $zipCompleto = [System.IO.Path]::GetFullPath($zipRuta)
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $zipCompleto) | Out-Null
         Write-Host "Comprimiendo en $zipCompleto ..."
         # tar.exe de Windows: crea zip64, sin el limite de 2 GB de Compress-Archive.

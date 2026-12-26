@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { VOICE_TIMEOUT_MS, VOICE_VAD } from '../core/config.js';
-import { defaultRunProcess, lastLine } from './transcribe.js';
+import { VOICE_TMP_PREFIX, defaultRunProcess, lastLine, relativeModels } from './transcribe.js';
 
 // Línea de la herramienta: «Speech segment <i>: start = <cs>, end = <cs>» en centisegundos.
 const SEGMENT_LINE = /^\s*Speech segment \d+: start = (\d+(?:\.\d+)?), end = (\d+(?:\.\d+)?)\s*$/;
@@ -55,9 +55,9 @@ export function createVoiceDetector({ paths, runProcess, tmpRoot, threads }) {
   const threadCount = threads ?? Math.max(1, Math.floor(os.availableParallelism() / 2));
 
   // Lanza un proceso; un tiempo agotado se informa claro, otros fallos se relanzan.
-  async function runTool(command, args) {
+  async function runTool(command, args, cwd) {
     try {
-      return await run(command, args, { timeoutMs: VOICE_TIMEOUT_MS });
+      return await run(command, args, { timeoutMs: VOICE_TIMEOUT_MS, cwd });
     } catch (cause) {
       if (cause?.code === 'ETIMEDOUT' || cause?.killed) {
         throw new Error('Voice detection took too long and was stopped.');
@@ -67,7 +67,7 @@ export function createVoiceDetector({ paths, runProcess, tmpRoot, threads }) {
   }
 
   async function detectInTempDir(videoPath) {
-    const dir = await fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), 'dsw-voice-'));
+    const dir = await fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), VOICE_TMP_PREFIX));
     try {
       const wavPath = path.join(dir, 'voice.wav');
       const ffmpeg = await runTool(paths.ffmpeg, buildVoiceFfmpegArgs(videoPath, wavPath));
@@ -78,7 +78,9 @@ export function createVoiceDetector({ paths, runProcess, tmpRoot, threads }) {
         throw new Error(`Could not extract the audio (ffmpeg: ${lastLine(ffmpeg.stderr)}).`);
       }
 
-      const tool = await runTool(paths.voiceTool, buildVoiceToolArgs(paths, wavPath, threadCount));
+      const { cwd, paths: relative } = relativeModels(paths);
+      const args = buildVoiceToolArgs(relative, wavPath, threadCount);
+      const tool = await runTool(paths.voiceTool, args, cwd);
       if (tool.code !== 0) {
         throw new Error(`The voice detector failed (${lastLine(tool.stderr)}).`);
       }

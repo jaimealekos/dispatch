@@ -12,12 +12,41 @@ export function createState() {
     shots: [],
     selected: 0,
     showErrors: false,
+    // Número de la carga actual: distingue dos cargas seguidas del mismo vídeo y XML.
+    loadId: 0,
+    // Anotaciones del borrador que no casan con ningún corte del XML cargado.
+    orphans: {},
   };
+}
+
+// Identidad de la carga: si cambia, lo que estuviera en curso ya no vale.
+export function loadToken(state) {
+  return `${state.loadId ?? 0}\u0000${state.video?.path ?? ''}\u0000${state.xml?.path ?? ''}`;
+}
+
+// Anotaciones con datos cuyo corte ya no existe: se conservan por si vuelve con otro XML.
+export function orphanAnnotations(shots, draft) {
+  if (!hasAnnotations(draft)) return {};
+  const current = new Set(shots.map((shot) => `${shot.startFrame}-${shot.endFrame}`));
+  return Object.fromEntries(
+    Object.entries(draft.annotations).filter(([key, data]) => !current.has(key) && hasData(data)),
+  );
+}
+
+function hasData(annotation) {
+  if (!annotation || typeof annotation !== 'object') return false;
+  return Boolean(
+    annotation.size ||
+      annotation.movement ||
+      annotation.description ||
+      annotation.interview ||
+      hasSoundbiteData({ ...EMPTY_SOUNDBITE, ...annotation.soundbite }),
+  );
 }
 
 // Borrador que se guarda en userData: anotaciones por inicio-fin y cabecera.
 export function buildDraft(state) {
-  return { annotations: exportAnnotations(state.shots), header: { ...state.header } };
+  return { annotations: { ...state.orphans, ...exportAnnotations(state.shots) }, header: { ...state.header } };
 }
 
 // Aplica las anotaciones del borrador sobre los planos recién creados.
@@ -61,6 +90,15 @@ export function countAnnotated(shots) {
       hasSoundbiteData(shot.soundbite),
   ).length;
 }
+
+const EMPTY_SOUNDBITE = {
+  name: '',
+  profession: '',
+  age: '',
+  gender: '',
+  translation: '',
+  original: '',
+};
 
 function hasSoundbiteData(soundbite) {
   if (!soundbite || typeof soundbite !== 'object') return false;

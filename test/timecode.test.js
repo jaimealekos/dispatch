@@ -7,6 +7,7 @@ import {
   framesToSeconds,
   secondsToFrames,
   frameSeekTime,
+  frameAtTime,
   formatDuration,
   formatSoundbiteSeconds,
   formatShotSeconds,
@@ -74,5 +75,14 @@ test('valores negativos, NaN o infinito lanzan RangeError con el mensaje exacto'
     assert.throws(() => secondsToFrames(bad, 25), secondsError);
     assert.throws(() => formatDuration(bad), secondsError);
     assert.throws(() => formatTimecode(bad, 25), secondsError);
+  }
+});
+
+test('frameAtTime es la inversa de frameSeekTime y tolera el redondeo a microsegundos', () => {
+  for (const fps of [24000 / 1001, 25, 30000 / 1001, 50, 60]) {
+    for (const frame of [0, 1, 2, 999, 100001]) {
+      assert.equal(frameAtTime(frameSeekTime(frame, fps), fps), frame);
+      assert.equal(frameAtTime(Math.floor((frame / fps) * 1e6) / 1e6, fps), frame);
+    }
   }
 });

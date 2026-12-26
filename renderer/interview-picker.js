@@ -12,7 +12,7 @@ import {
 } from '../core/config.js';
 import { estimateTranscriptionSeconds, formatEstimate, interviewNotes } from '../core/interview-detect.js';
 import { formatShotSeconds } from '../core/timecode.js';
-import { restoreModalFocus } from './feedback.js';
+import { restoreModalFocus, trapTab } from './feedback.js';
 import { button, el, icon, setDisabled, tooltip } from './ui-kit.js';
 
 const TRACK_PADDING = 12;
@@ -121,6 +121,7 @@ function noteText(note) {
 
 /**
  * Abre el selector de entrevistas. Resuelve `null` con el secundario, Esc o el fondo;
+ * también si `signal` aborta (otra carga);
  * si se confirma, con el límite, las entrevistas a transcribir y su idioma.
  */
 export function openInterviewPicker(rootEl, o) {
@@ -1035,21 +1036,13 @@ export function openInterviewPicker(rootEl, o) {
         return;
       }
       if (event.key !== 'Tab') return;
-      const items = focusables();
-      const firstItem = items[0];
-      const lastItem = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === firstItem) {
-        event.preventDefault();
-        lastItem.focus();
-      } else if (!event.shiftKey && document.activeElement === lastItem) {
-        event.preventDefault();
-        firstItem.focus();
-      }
+      trapTab(event, modal, focusables());
     }
 
     function close(value) {
       if (settled) return;
       settled = true;
+      o.signal?.removeEventListener('abort', dismiss);
       document.removeEventListener('keydown', onKeydown);
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerup', endDrag);
@@ -1067,6 +1060,12 @@ export function openInterviewPicker(rootEl, o) {
       restoreModalFocus(previous);
       resolve(value);
     }
+
+    // Otra carga deja sin sentido el selector abierto.
+    function dismiss() {
+      close(null);
+    }
+    o.signal?.addEventListener('abort', dismiss);
 
     handle.addEventListener('keydown', onHandleKeydown);
     handle.addEventListener('pointerdown', (event) => beginDrag(event, false));

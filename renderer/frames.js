@@ -78,17 +78,23 @@ function seekTo(video, seconds, signal) {
     function cleanup() {
       clearTimeout(timer);
       video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('error', onError);
       signal?.removeEventListener('abort', onAbort);
     }
     function onSeeked() {
       cleanup();
       resolve();
     }
+    function onError() {
+      cleanup();
+      reject(new Error('media error'));
+    }
     function onAbort() {
       cleanup();
       reject(new Error('aborted'));
     }
     video.addEventListener('seeked', onSeeked);
+    video.addEventListener('error', onError);
     signal?.addEventListener('abort', onAbort, { once: true });
     video.currentTime = seconds;
   });
@@ -153,6 +159,8 @@ export async function extractFrames({ videoUrl, cuts, fps, width = THUMBNAIL_WID
       // onFrame no se traga y sube al llamador.
       let dataUrl = null;
       try {
+        // Un vídeo roto no se recupera: el resto queda sin miniatura, sin agotar cada espera.
+        if (video.error) throw videoErrorFrom(video);
         await seekTo(video, frameSeekTime(cuts[index].startFrame, fps), signal);
         context.drawImage(video, 0, 0, size.width, size.height);
         dataUrl = canvas.toDataURL('image/jpeg', 0.8);

@@ -6,6 +6,7 @@ import { languageCodeFromName } from '../core/languages.js';
 import { updateShot } from '../core/shot-model.js';
 import { framesToSeconds } from '../core/timecode.js';
 import { bannerCopy } from './feedback.js';
+import { loadToken as tokenOf } from './state.js';
 
 // Crea el flujo. `ctx` lo monta app.js:
 //   state, dsw, banner, bannerRegion, editor, announce, commit (refresca y
@@ -15,6 +16,8 @@ export function createTranscribeFlow(ctx) {
   const { state, dsw, banner, editor } = ctx;
   // Plano que se está transcribiendo (o esperando la confirmación), con la carga a la que pertenece.
   let inFlight = null;
+  // Pulsación de Transcribe que espera a que acabe la transcripción de una carga anterior.
+  let reserved = null;
   // Esperas de la cola automática: se despiertan cuando termina una transcripción.
   const waiters = [];
   let available = false;
@@ -27,7 +30,7 @@ export function createTranscribeFlow(ctx) {
 
   // Identidad de la carga: si cambia el vídeo o el XML, la petición en curso ya no vale.
   function loadToken() {
-    return `${state.video?.path ?? ''}\u0000${state.xml?.path ?? ''}`;
+    return tokenOf(state);
   }
 
   // ¿Sigue siendo el mismo plano de entrevista con los mismos fotogramas que se enviaron?
@@ -54,9 +57,15 @@ export function createTranscribeFlow(ctx) {
     if (waiter) waiter();
   }
 
+  // Transcripción en marcha o reservada de la carga actual; las de otra carga no cuentan.
+  function currentEntry() {
+    const token = loadToken();
+    return [inFlight, reserved].find((entry) => entry?.token === token) ?? null;
+  }
+
   // Refleja en el editor si el plano mostrado se está transcribiendo.
   function refreshTranscribing() {
-    editor.setTranscribing(inFlight && inFlight.token === loadToken() ? inFlight.number : null);
+    editor.setTranscribing(currentEntry()?.number ?? null);
   }
 
   function setAvailability(status) {
@@ -88,12 +97,14 @@ export function createTranscribeFlow(ctx) {
     }
     const languageName = result.languageName ?? null;
     const soundbite = { original: result.text };
-    if (languageName) soundbite.language = languageName;
+    // Si el usuario cambió Language mientras tanto, manda lo suyo.
+    const untouched = shotOf(number).soundbite.language === shot.soundbite.language;
+    if (languageName && untouched) soundbite.language = languageName;
     state.shots = updateShot(state.shots, number, { soundbite });
     ctx.commit();
     clearFailureBanner();
     if (!quiet) ctx.announce(readyAnnouncement(number, languageName));
-    const changed = languageName && !sameLanguage(languageName, shot.soundbite.language);
+    const changed = languageName && untouched && !sameLanguage(languageName, shot.soundbite.language);
     if (changed && state.selected === number) editor.flashLanguage();
   }
 
@@ -119,9 +130,10 @@ export function createTranscribeFlow(ctx) {
   // Núcleo compartido por el botón Transcribe y las colas (15.2 y retranscripción).
   // `allowReplace` pide confirmación si Original ya tiene texto; `quiet` calla los
   // anuncios y no muestra el banner de fallo (devuelve `failed` con el error).
-  // `language` no nulo fuerza el idioma y sustituye Original sin confirmación.
+  // `language` no nulo fuerza el idioma y sustituye Original sin confirmación, salvo con
+  // `keepOriginal`, que salta el plano si ya tiene texto.
   // Devuelve { status: 'done' | 'skipped' | 'discarded' | 'stale' | 'failed', error }.
-  async function runTranscription(number, { allowReplace, quiet, language = null }) {
+  async function runTranscription(number, { allowReplace, quiet, language = null, keepOriginal = false }) {
     const shot = shotOf(number);
     if (!shot || !shot.interview) return { status: 'skipped' };
     if (!hasVideo() || !available) return { status: 'skipped' };
@@ -131,7 +143,7 @@ export function createTranscribeFlow(ctx) {
     const token = loadToken();
     inFlight = { number, token };
     try {
-      if (language === null && shot.soundbite.original.trim() !== '') {
+      if ((language === null || keepOriginal) && shot.soundbite.original.trim() !== '') {
         if (!allowReplace || !(await ctx.confirmReplace())) return { status: 'skipped' };
       }
 
@@ -169,24 +181,44 @@ export function createTranscribeFlow(ctx) {
     }
   }
 
-  // El botón no espera: con otra transcripción en curso no hace nada (14.1).
+  // Espera a que termine la transcripción en curso, sea de la carga que sea.
+  async function waitTurn() {
+    while (inFlight) {
+      await new Promise((resolve) => waiters.push(resolve));
+    }
+  }
+
+  // Con otra transcripción de esta carga en curso no hace nada (14.1); si es de una carga
+  // anterior, espera su turno.
   async function onTranscribe(number) {
-    if (inFlight) return;
-    return runTranscription(number, { allowReplace: true, quiet: false });
+    if (currentEntry()) return;
+    if (!inFlight) return runTranscription(number, { allowReplace: true, quiet: false });
+
+    const token = loadToken();
+    reserved = { number, token };
+    refreshTranscribing();
+    await waitTurn();
+    if (loadToken() === token) {
+      reserved = null;
+      await runTranscription(number, { allowReplace: true, quiet: false });
+    }
+    refreshTranscribing();
+    if (!inFlight) wakeWaiter();
   }
 
   // Transcripción silenciosa de las colas. Espera a que la anterior termine
   // (nunca dos `dsw.transcribe` a la vez) y reintenta entonces. `language` fuerza
-  // el idioma y sustituye Original sin confirmación.
-  async function transcribeShot(number, { quiet = false, language = null } = {}) {
+  // el idioma y sustituye Original sin confirmación, salvo con `keepOriginal`.
+  async function transcribeShot(
+    number,
+    { quiet = false, language = null, keepOriginal = false } = {},
+  ) {
     const token = loadToken();
-    while (inFlight) {
-      await new Promise((resolve) => waiters.push(resolve));
-    }
+    await waitTurn();
     try {
       // La carga cambió mientras esperaba el turno: la cola se para en silencio.
       if (loadToken() !== token) return { status: 'stale' };
-      return await runTranscription(number, { allowReplace: false, quiet, language });
+      return await runTranscription(number, { allowReplace: false, quiet, language, keepOriginal });
     } finally {
       // Si se saltó sin ocupar el turno, la siguiente espera puede pasar.
       if (!inFlight) wakeWaiter();
@@ -195,7 +227,7 @@ export function createTranscribeFlow(ctx) {
 
   // ¿Se está transcribiendo (o esperando confirmación) este plano de la carga actual?
   function isTranscribing(number) {
-    return Boolean(inFlight && inFlight.number === number && inFlight.token === loadToken());
+    return currentEntry()?.number === number;
   }
 
   return { onTranscribe, transcribeShot, refreshTranscribing, setAvailability, isTranscribing };

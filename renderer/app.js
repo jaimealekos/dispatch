@@ -85,17 +85,21 @@ try {
   console.warn(`Could not load the settings: ${error.message}`);
   settings = { location: DEFAULT_LOCATION, source: '' };
 }
-state.header = {
-  location: settings.location,
-  date: formatDate(new Date()),
-  source: settings.source,
-};
+// Cabecera de un vídeo sin borrador: lo último recordado y la fecha de hoy.
+function defaultHeader() {
+  return {
+    location: settings.location,
+    date: formatDate(new Date()),
+    source: settings.source,
+  };
+}
+state.header = defaultHeader();
 
 // --- Montaje de los módulos -----------------------------------------------
 
 const homePanel = mountHome(dom.homeZones, {
   onBrowse: (kind) => loader.pick(kind),
-  onDropFiles: (kind, file) => loader.onDropFiles(kind, file),
+  onDropFiles: (files) => loader.onDropFiles(files),
 });
 
 const headerFields = mountHeaderFields(dom.headerFieldsRoot, { onChange: onHeaderChange });
@@ -250,6 +254,7 @@ const autoInterviewsFlow = createAutoInterviewsFlow({
   setProgress: (text) => queueSlots.setProgress('interviews', text),
   setProcessing: (number, kind) => queueSlots.setProcessing('interviews', number, kind),
   setQueued: (numbers) => queueSlots.setQueued('interviews', numbers),
+  syncPlayerShots,
 });
 
 const retranscribeFlow = createRetranscribeFlow({
@@ -318,6 +323,12 @@ const loader = createLoadFlow({
   isWorkspaceVisible: () => !dom.workspace.hidden,
   dropOverlay: dom.dropOverlay,
   homeStatus: dom.homeStatus,
+  defaultHeader,
+  flushAutosave: () => generateFlow.flushAutosave(),
+  onLoadStart: () => {
+    autoInterviewsFlow.cancelForNewLoad();
+    retranscribeFlow.cancelForNewLoad();
+  },
   onWorkspaceReady: (options) => autoInterviewsFlow.onWorkspaceReady(options),
 });
 
@@ -325,6 +336,7 @@ const generateFlow = createGenerateFlow({
   state,
   dsw,
   banner,
+  bannerRegion: dom.bannerRegion,
   toasts,
   progressPanel,
   modalRoot: dom.modalRoot,
@@ -339,6 +351,7 @@ const generateFlow = createGenerateFlow({
 
 loader.attachDropTargets();
 document.addEventListener('keydown', onGlobalKeydown);
+window.addEventListener('beforeunload', () => generateFlow.flushAutosave());
 
 // --- Estado derivado ------------------------------------------------------
 
@@ -463,6 +476,7 @@ function onHeaderChange(header) {
   const remembered = header.location !== state.header.location || header.source !== state.header.source;
   state.header = { ...header };
   if (remembered) {
+    settings = { ...settings, location: header.location, source: header.source };
     dsw.saveSettings({ location: header.location, source: header.source }).catch((error) => {
       console.warn(`Could not save the settings: ${error.message}`);
     });
@@ -530,10 +544,11 @@ function announceShot(number) {
 function onGlobalKeydown(event) {
   if (event.defaultPrevented) return;
   const mod = event.ctrlKey || event.metaKey;
-  // Con un modal abierto, Generate y la navegación de planos no deben dispararse.
+  // Con un modal abierto no actúa ningún atajo del espacio de trabajo.
   const modalOpen = dom.modalRoot.children.length > 0;
 
   if (mod && event.code === 'Space') {
+    if (modalOpen) return;
     event.preventDefault();
     player.togglePlay();
     return;
@@ -575,12 +590,13 @@ function onGlobalKeydown(event) {
     return;
   }
   if (event.altKey && event.code === 'KeyR') {
+    if (modalOpen) return;
     event.preventDefault();
     player.replayShot();
     return;
   }
-  // Espacio fuera de campos y controles (en un botón lo usa su activación nativa).
-  if (event.key === ' ' && !isTextEntry(event.target) && !isInteractive(event.target)) {
+  // Espacio fuera de campos y botones; en la regla y en la tira también reproduce.
+  if (event.key === ' ' && !modalOpen && !isTextEntry(event.target) && !isInteractive(event.target)) {
     event.preventDefault();
     player.togglePlay();
     return;
@@ -599,6 +615,6 @@ function isTextEntry(target) {
 function isInteractive(target) {
   if (!target || !target.closest) return false;
   return Boolean(
-    target.closest('button, a, [role="button"], [role="switch"], [role="tab"], [role="slider"], [role="option"]'),
+    target.closest('button, a, [role="button"], [role="switch"], [role="tab"]'),
   );
 }

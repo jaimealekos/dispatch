@@ -216,7 +216,8 @@ export function mount(root, o) {
   }
 
   function onKeyDown(event) {
-    const next = nextIndexForKey(event.key, selected, shots.length);
+    const index = shots.findIndex((shot) => shot.number === selected);
+    const next = nextIndexForKey(event.key, index, shots.length);
     if (next === null) return;
     event.preventDefault();
     selectCard(shots[next].number, true);

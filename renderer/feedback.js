@@ -72,6 +72,24 @@ export function bannerCopy(kind, args = {}) {
         title: `Couldn't save "${args.name}.txt".`,
         detail: `${args.detail} Check you can write to ${args.folder}.`,
       };
+    case 'draft-save-failed':
+      return {
+        type: 'warning',
+        title: "Couldn't save your annotations.",
+        detail: `${args.detail} They will be saved again with the next change.`,
+      };
+    case 'draft-unreadable':
+      return {
+        type: 'warning',
+        title: "Couldn't read the saved annotations for this video.",
+        detail: `${args.detail} The damaged file is kept aside; new annotations go to a new one.`,
+      };
+    case 'invalid-shotlist':
+      return {
+        type: 'error',
+        title: "Couldn't generate the shotlist.",
+        detail: args.detail,
+      };
     case 'translate-failed':
       return {
         type: 'warning',
@@ -279,6 +297,21 @@ export function createToasts(regionEl) {
 
 // --- Modales de confirmación (6.11) ---------------------------------------
 
+// Mantiene el tabulador dentro del modal, también si el foco se perdió al pulsar en un texto.
+export function trapTab(event, modal, items) {
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  const outside = !items.includes(active) && !modal.contains?.(active);
+  if (event.shiftKey && (outside || active === first)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (outside || active === last)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 // Estructura, teclado y foco comunes al modal de sobrescritura y al de traducción.
 // `rootEl` recibe el fondo y el diálogo. Resuelve `true` con «Replace» y `false` con
 // «Cancel», Esc o clic en el fondo. Al cerrar devuelve el foco y retira el modal.
@@ -320,16 +353,7 @@ function openConfirm(rootEl, o) {
         return;
       }
       if (event.key !== 'Tab') return;
-      const focusables = [cancel, replace];
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      trapTab(event, modal, [cancel, replace]);
     }
 
     const cancel = button({

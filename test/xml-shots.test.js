@@ -204,3 +204,41 @@ test('checkVideoMatch describe el desajuste con las dos duraciones', () => {
     'The XML sequence lasts 03:57 but the video lasts 04:10. Check that both files belong to the same edit.',
   );
 });
+
+function transition(start, end, alignment = 'center') {
+  return `<transitionitem><start>${start}</start><end>${end}</end><alignment>${alignment}</alignment></transitionitem>`;
+}
+
+function cutPairs(track, duration = '300') {
+  return parseXmeml(buildXml({ duration, tracks: [track] })).cuts.map((cut) => [cut.startFrame, cut.endFrame]);
+}
+
+test('fundido entre dos clips: el corte sale de la transición según su alineación', () => {
+  const track = (alignment) =>
+    clip(0, -1) + transition(95, 105, alignment) + clip(-1, 200) + clip(200, 300);
+  assert.deepEqual(cutPairs(track('center')), [[0, 100], [100, 200], [200, 300]]);
+  assert.deepEqual(cutPairs(track('start')), [[0, 95], [95, 200], [200, 300]]);
+  assert.deepEqual(cutPairs(track('end')), [[0, 105], [105, 200], [200, 300]]);
+});
+
+test('tres clips encadenados con fundidos siguen siendo tres cortes', () => {
+  assert.deepEqual(
+    cutPairs(clip(0, -1) + transition(90, 110) + clip(-1, -1) + transition(190, 210) + clip(-1, 300)),
+    [[0, 100], [100, 200], [200, 300]],
+  );
+});
+
+test('fundido a negro y desde negro: el hueco no se suma a ningún plano', () => {
+  assert.deepEqual(
+    cutPairs(clip(0, -1) + transition(90, 100, 'end-black') + transition(200, 210, 'start-black') + clip(-1, 300)),
+    [[0, 100], [200, 300]],
+  );
+});
+
+test('una pista de vídeo desactivada no cuenta', () => {
+  const parsed = parseXmeml(
+    buildXml({ tracks: [`<enabled>FALSE</enabled>${clip(0, 100)}`, clip(0, 50) + clip(50, 100)] }),
+  );
+  assert.equal(parsed.trackIndex, 1);
+  assert.equal(parsed.cuts.length, 2);
+});

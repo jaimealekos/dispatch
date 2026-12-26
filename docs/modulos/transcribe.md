@@ -62,6 +62,7 @@ export function createTranscriber(o: {
   2. Una sola transcripción a la vez: si hay otra en curso → `Error('Another cut is being transcribed. Wait for it to finish.')`.
   3. `transcriberStatus(paths)`; con faltas → `Error('Transcription is not installed: missing <rutas separadas por ", ">. Reinstall Dispatch.')`.
   4. Crea un directorio temporal (`fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), 'dsw-transcribe-'))`), ejecuta ffmpeg y luego whisper con `runProcess(cmd, args, { timeoutMs: TRANSCRIBE_TIMEOUT_MS })`, lee `<outBase>.json` (UTF-8) y lo analiza. Siempre borra el directorio temporal (`fs.rm(..., { recursive: true, force: true })`) en `finally`.
+     whisper se lanza desde la carpeta de los modelos y los recibe con ruta relativa (`relativeModels`): se cierra si la ruta de un modelo lleva tildes. La detección de voz hace lo mismo.
   5. ffmpeg con código ≠ 0: si su stderr contiene `matches no streams` → `Error('This video has no audio track to transcribe.')`; si no → `Error('Could not extract the audio of this cut (ffmpeg: <última línea no vacía de stderr>).')`. whisper con código ≠ 0 → `Error('The transcriber failed (<última línea no vacía de stderr>).')`. Tiempo agotado (`runProcess` rechaza con `error.code === 'ETIMEDOUT'` o `error.killed`) → `Error('Transcription took too long and was stopped.')`.
   6. Texto vacío → `Error('No speech found in this cut.')`.
   7. Devuelve `{ text, language, languageName: languageNameFromCode(language) }`.

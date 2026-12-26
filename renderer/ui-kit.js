@@ -415,11 +415,10 @@ export function createSwitch(o) {
 
 const TEXTAREA_MAX_HEIGHT = 240;
 
-/** Campo de 5.3: input, select o textarea con ayuda y error bajo demanda. */
+/** Campo de 5.3: input o textarea con error bajo demanda. */
 export function createField(o) {
   const kind = o.kind;
   const fieldClass = ['field'];
-  if (kind === 'select') fieldClass.push('field--select');
   if (kind === 'textarea') fieldClass.push('field--textarea');
   const root = el('div', { class: fieldClass.join(' ') });
 
@@ -432,12 +431,10 @@ export function createField(o) {
   root.appendChild(labelRow);
 
   let control;
-  let helpEl = null;
   let errorEl = null;
 
   function updateDescribedBy() {
     const ids = [];
-    if (helpEl) ids.push(`${o.id}-help`);
     if (errorEl) ids.push(`${o.id}-error`);
     if (ids.length > 0) control.setAttribute('aria-describedby', ids.join(' '));
     else control.removeAttribute('aria-describedby');
@@ -450,22 +447,7 @@ export function createField(o) {
     control.style.overflowY = control.scrollHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden';
   }
 
-  if (kind === 'select') {
-    control = el('select', { class: 'field__select', id: o.id });
-    for (const option of o.options ?? []) {
-      control.appendChild(el('option', { value: option.value, text: option.label }));
-    }
-    control.value = o.value ?? '';
-
-    const updateEmpty = () => control.classList.toggle('is-empty', control.value === '');
-    updateEmpty();
-    control.addEventListener('change', updateEmpty);
-    control.addEventListener('input', () => o.onInput?.(control.value));
-
-    const chevron = icon('chevron-down');
-    chevron.classList.add('field__chevron');
-    root.appendChild(el('div', { class: 'field__select-wrap' }, control, chevron));
-  } else if (kind === 'textarea') {
+  if (kind === 'textarea') {
     control = el('textarea', { class: 'field__textarea', id: o.id });
     if (o.placeholder !== undefined) control.placeholder = o.placeholder;
     if (o.value !== undefined) control.value = o.value;
@@ -475,7 +457,6 @@ export function createField(o) {
       autoHeight();
       o.onInput?.(control.value);
     });
-    control.addEventListener('blur', () => o.onBlur?.(control.value));
     root.appendChild(control);
   } else {
     control = el('input', { class: 'field__input', id: o.id, type: 'text' });
@@ -484,7 +465,6 @@ export function createField(o) {
     if (o.inputMode !== undefined) control.setAttribute('inputmode', o.inputMode);
     if (o.maxLength !== undefined) control.setAttribute('maxlength', String(o.maxLength));
     control.addEventListener('input', () => o.onInput?.(control.value));
-    control.addEventListener('blur', () => o.onBlur?.(control.value));
     root.appendChild(control);
   }
 
@@ -498,7 +478,6 @@ export function createField(o) {
     },
     setValue(value) {
       control.value = value;
-      if (kind === 'select') control.classList.toggle('is-empty', control.value === '');
       if (kind === 'textarea') autoHeight();
     },
     setError(message) {
@@ -517,21 +496,6 @@ export function createField(o) {
         }
         root.classList.remove('is-error');
         control.removeAttribute('aria-invalid');
-      }
-      updateDescribedBy();
-    },
-    setHelp(text) {
-      if (text === null || text === undefined || text === '') {
-        if (helpEl) {
-          helpEl.remove();
-          helpEl = null;
-        }
-      } else {
-        if (!helpEl) {
-          helpEl = el('p', { class: 'field__help', id: `${o.id}-help` });
-          root.appendChild(helpEl);
-        }
-        helpEl.textContent = text;
       }
       updateDescribedBy();
     },

@@ -6,6 +6,7 @@
 import { updateShot, pendingTranslations } from '../core/shot-model.js';
 import { translationTarget } from '../core/languages.js';
 import { bannerCopy, soundbiteCount } from './feedback.js';
+import { loadToken as tokenOf } from './state.js';
 
 // Crea el flujo. `ctx` lo monta app.js:
 //   state, dsw, banner, bannerRegion, editor, announce, commit (refresca y
@@ -42,7 +43,7 @@ export function createTranslateFlow(ctx) {
 
   // Identidad de la carga: si cambia el vídeo o el XML, la petición en curso ya no vale.
   function loadToken() {
-    return `${state.video?.path ?? ''}\u0000${state.xml?.path ?? ''}`;
+    return tokenOf(state);
   }
 
   // Refleja en el editor si el plano mostrado tiene una traducción en curso.

@@ -1171,6 +1171,7 @@ function autoHarness(options = {}) {
 
   const flow = createAutoInterviewsFlow({
     state,
+    syncPlayerShots: () => log.push('sync'),
     banner: {
       current: () => bannerState,
       showWarning: (o) => {
@@ -1529,7 +1530,7 @@ test('auto-interviews: fija Language antes de encolar y transcribe solo las marc
 
   assert.deepEqual(h.state.shots.map((shot) => shot.interview), [false, false, false, true, true]);
   assert.equal(h.state.shots[4].soundbite.language, 'French');
-  assert.deepEqual(h.transcribeCalls, [{ number: 5, quiet: true, language: 'fr' }]);
+  assert.deepEqual(h.transcribeCalls, [{ number: 5, quiet: true, language: 'fr', keepOriginal: true }]);
   assert.deepEqual(h.translateCalls, [5]);
 });
 
@@ -2157,4 +2158,109 @@ test('retranscribe: un cambio de carga para la cola y no pinta nada más', async
   assert.equal(h.progress.at(-1), null);
   assert.deepEqual(h.processing.at(-1), [null, null]);
   assert.deepEqual(h.queued.at(-1), []);
+});
+
+// --- Cambio de carga y colas ----------------------------------------------
+
+test('transcribe: respeta el Language que el usuario cambió durante la petición', async () => {
+  const { flow, state, log } = transcribeHarness({
+    transcribe: async (current) => {
+      current.shots = updateShot(current.shots, 2, { soundbite: { language: 'Basque' } });
+      return SPANISH;
+    },
+  });
+  await flow.onTranscribe(2);
+  assert.equal(state.shots[1].soundbite.original, 'Hola');
+  assert.equal(state.shots[1].soundbite.language, 'Basque');
+  assert.ok(!log.includes('flash'));
+});
+
+test('transcribe: keepOriginal no pisa el Original escrito mientras esperaba en la cola', async () => {
+  const { flow, state, calls } = transcribeHarness({ transcribe: async () => SPANISH });
+  state.shots = updateShot(state.shots, 2, { soundbite: { original: 'A mano' } });
+  const result = await flow.transcribeShot(2, { quiet: true, language: 'es', keepOriginal: true });
+  assert.equal(result.status, 'skipped');
+  assert.equal(state.shots[1].soundbite.original, 'A mano');
+  assert.equal(calls.length, 0);
+});
+
+test('transcribe: tras otra carga, el botón espera a la transcripción vieja y luego actúa', async () => {
+  const releases = [];
+  const { flow, state, calls } = transcribeHarness({
+    transcribe: () => new Promise((resolve) => releases.push(resolve)),
+  });
+  const old = flow.onTranscribe(2);
+  await flush();
+  state.loadId = 1;
+  const fresh = flow.onTranscribe(2);
+  assert.equal(flow.isTranscribing(2), true);
+  assert.equal(calls.length, 1);
+  releases[0]({ ...SPANISH, text: 'Viejo' });
+  assert.equal((await old).status, 'stale');
+  await flush();
+  assert.equal(calls.length, 2);
+  releases[1](SPANISH);
+  await fresh;
+  assert.equal(state.shots[1].soundbite.original, 'Hola');
+  assert.equal(flow.isTranscribing(2), false);
+});
+
+test('auto-interviews: otra carga cierra el selector abierto y la nueva puede abrir el suyo', async () => {
+  let opened = 0;
+  const h = autoHarness({
+    onPicker: ({ signal }) => {
+      opened += 1;
+      if (opened > 1) return null;
+      return new Promise((resolve) => signal.addEventListener('abort', () => resolve(null)));
+    },
+  });
+  const first = h.flow.onWorkspaceReady({ draftRestored: false });
+  await flush();
+  assert.equal(h.flow.isPicking(), true);
+  h.state.loadId = 1;
+  h.flow.cancelForNewLoad();
+  await first;
+  assert.equal(h.flow.isPicking(), false);
+  await h.flow.onWorkspaceReady({ draftRestored: false });
+  assert.equal(opened, 2);
+});
+
+test('retranscribe: otra carga suelta la interfaz sin esperar a la cola vieja', async () => {
+  let release;
+  const h = retranscribeHarness({
+    transcribe: () => new Promise((resolve) => { release = resolve; }),
+  });
+  await h.flow.onLanguageCommit(3, 'Spanish', 'French');
+  assert.equal(h.flow.isRunning(), true);
+  h.state.loadId = 1;
+  h.flow.cancelForNewLoad();
+  assert.equal(h.flow.isRunning(), false);
+  assert.equal(h.progress.at(-1), null);
+  assert.deepEqual(h.queued.at(-1), []);
+  const painted = h.progress.length;
+  release({ status: 'done' });
+  await flush();
+  assert.equal(h.progress.length, painted);
+});
+
+test('retranscribe: «Try again» con otra cola en marcha se suma a ella', async () => {
+  let failing = true;
+  let release;
+  const h = retranscribeHarness({
+    transcribe: async (number) => {
+      if (failing) return { status: 'failed', error: new Error('x') };
+      if (number === 5) await new Promise((resolve) => { release = resolve; });
+      return { status: 'done' };
+    },
+  });
+  await h.flow.onLanguageCommit(3, 'Spanish', 'French');
+  await waitIdle(h.flow);
+  failing = false;
+  await h.flow.onLanguageCommit(5, 'Spanish', 'French');
+  h.warnings[0].action.onClick();
+  await flush();
+  assert.deepEqual(h.transcribeCalls.map(([number]) => number), [3, 5]);
+  release();
+  await waitIdle(h.flow);
+  assert.deepEqual(h.transcribeCalls.at(-1), [3, 'fr']);
 });
