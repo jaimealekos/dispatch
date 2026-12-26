@@ -75,9 +75,9 @@ test('translateAllState: pendientes 0, 1 y 3, y el estado busy', () => {
 });
 
 test('progressLabel: formato fijo con total 0, 1 o varios', () => {
-  assert.equal(progressLabel(18, 26), '18/26 shots complete');
-  assert.equal(progressLabel(1, 1), '1/1 shots complete');
-  assert.equal(progressLabel(0, 0), '0/0 shots complete');
+  assert.equal(progressLabel(18, 26), '18 of 26 shots');
+  assert.equal(progressLabel(1, 1), '1 of 1 shots');
+  assert.equal(progressLabel(0, 0), '0 of 0 shots');
 });
 
 test('rangeText: ordena, agrupa rachas de 3 o más y deja las parejas sueltas', () => {

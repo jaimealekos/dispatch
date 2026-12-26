@@ -96,3 +96,7 @@ IMAGES (00:09)
 
 ## Comando de pruebas
 `node --test test/shotlist-format.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+Exporta `imagesDuration(shots, fps)`, la misma cifra de la línea IMAGES.

@@ -61,19 +61,21 @@ function dialogOptions(call) {
   return call[call.length - 1];
 }
 
-test('registerIpc: registra exactamente los 18 canales de la tabla', () => {
+test('registerIpc: registra exactamente los 20 canales de la tabla', () => {
   const { handlers } = setup();
 
-  assert.equal(handlers.size, 18);
+  assert.equal(handlers.size, 20);
   assert.deepEqual(
     [...handlers.keys()].sort(),
     [
       'dsw:adjustWindowWidth',
+      'dsw:appVersion',
       'dsw:fileExists',
       'dsw:findSiblingXml',
       'dsw:loadDraft',
       'dsw:loadSettings',
       'dsw:loadXml',
+      'dsw:openRepository',
       'dsw:outputPathFor',
       'dsw:pickFile',
       'dsw:saveDraft',
@@ -407,4 +409,15 @@ test('dsw:adjustWindowWidth: rechaza deltas no enteros sin llamar a adjustWindow
     });
   }
   assert.deepEqual(applied, []);
+});
+
+test('appVersion da la versión y openRepository solo abre el repositorio', async () => {
+  const opened = [];
+  const { invoke } = setup({
+    appVersion: '9.8.7',
+    shell: { openExternal: async (url) => opened.push(url) },
+  });
+  assert.deepEqual(await invoke('dsw:appVersion'), { ok: true, value: '9.8.7' });
+  assert.equal((await invoke('dsw:openRepository', 'https://example.com')).ok, true);
+  assert.deepEqual(opened, ['https://github.com/jaimealekos/dispatch']);
 });

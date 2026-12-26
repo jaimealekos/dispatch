@@ -225,7 +225,7 @@ test('transcribe: falta una herramienta y no se lanza ningún proceso', async (t
   await assert.rejects(transcriber.transcribe('v.mp4', 0, 5), (error) => {
     assert.match(error.message, /^Transcription is not installed: missing /);
     assert.ok(error.message.includes(paths.model));
-    assert.match(error.message, /Reinstall Dopesheet Writer\.$/);
+    assert.match(error.message, /Reinstall Dispatch\.$/);
     return true;
   });
   assert.equal(calls.length, 0);

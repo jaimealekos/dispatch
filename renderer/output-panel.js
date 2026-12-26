@@ -26,9 +26,9 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Etiqueta del contador de progreso: «18/26 shots complete». */
+/** Etiqueta del contador de progreso: «18 of 26 shots». */
 export function progressLabel(done, total) {
-  return `${done}/${total} shots complete`;
+  return `${done} of ${total} shots`;
 }
 
 /**
@@ -139,18 +139,20 @@ export function splitPreview(text, shots, currentNumber) {
   return blocks;
 }
 
-// Monta el contador y el botón Generate en #topbar-actions.
-export function mountProgress(root, { onGenerate }) {
+/** Rótulo de las entrevistas en la mesa: «Soundbites 3», o '' si no hay. */
+export function soundbitesLabel(shots) {
+  const count = shots.filter((shot) => shot.interview).length;
+  return count > 0 ? `Soundbites ${count}` : '';
+}
+
+// Monta el botón Generate en #topbar-actions y el contador, con su medidor, en `progressRoot`.
+export function mountProgress(root, { progressRoot, onGenerate }) {
   const fill = el('div', { class: 'progress__fill' });
   const label = el('span', { class: 'progress__label' });
-  const progress = el(
-    'div',
-    { class: 'progress' },
-    el('div', { class: 'progress__bar', 'aria-hidden': 'true' }, fill),
-    label,
-  );
+  const bar = el('div', { class: 'progress__bar', 'aria-hidden': 'true' }, fill);
+  const soundbites = el('span', { class: 'progress__soundbites' });
+  const progress = el('div', { class: 'progress' }, label, bar, soundbites);
   const generate = button({ variant: 'primary', label: 'Generate', className: 'generate' });
-  generate.style.minWidth = '96px';
   const buttonsEl = el('div', { class: 'topbar__buttons' }, generate);
 
   let missingLines = [];
@@ -190,6 +192,9 @@ export function mountProgress(root, { onGenerate }) {
 
     const ratio = total > 0 ? Math.min(Math.max(done / total, 0), 1) : 0;
     fill.style.width = `${ratio * 100}%`;
+    // Un trazo del medidor por plano.
+    bar.style.setProperty('--progress-total', String(Math.max(total, 1)));
+    soundbites.textContent = options.soundbites ?? '';
     progress.classList.toggle('is-complete', total > 0 && done === total);
     labelContent(done, total);
     setDisabled(generate, missingLines.length > 0);
@@ -205,7 +210,8 @@ export function mountProgress(root, { onGenerate }) {
     buttonsEl.remove();
   }
 
-  root.append(progress, buttonsEl);
+  progressRoot.prepend(progress);
+  root.append(buttonsEl);
   root.hidden = false;
 
   return { update, setBusy, buttonsEl, destroy };

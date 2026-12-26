@@ -205,7 +205,7 @@ export function createTranscriber({ paths, runProcess, tmpRoot, threads, readFil
     const status = await transcriberStatus(paths);
     if (!status.available) {
       throw new Error(
-        `Transcription is not installed: missing ${status.missing.join(', ')}. Reinstall Dopesheet Writer.`,
+        `Transcription is not installed: missing ${status.missing.join(', ')}. Reinstall Dispatch.`,
       );
     }
 

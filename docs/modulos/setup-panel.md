@@ -71,3 +71,7 @@ No lanza.
 
 ## Comando de pruebas
 `node --test test/setup-panel.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+La cabecera del reportaje añade `setImages(texto)`, la duración calculada de las imágenes.

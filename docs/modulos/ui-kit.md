@@ -58,3 +58,7 @@ export function normalizeAge(text: string): { value: string, valid: boolean }   
 
 ## Comando de pruebas
 `node --test test/ui-kit.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+`createSegmented` admite `optional` (se puede vaciar; `onChange('')`) e `icons` (valor → icono). Iconos nuevos: `arrow-left`, `arrow-right`, `arrow-up`, `arrow-down`.

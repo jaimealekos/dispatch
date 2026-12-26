@@ -95,12 +95,13 @@
 }
 
 .button--secondary {
+  background: var(--color-hover);
   border-color: var(--color-border-control);
   color: var(--color-text);
 }
 
 .button--secondary:hover:not(.is-disabled):not(.is-loading) {
-  background: var(--color-hover);
+  background: var(--color-active);
   border-color: var(--color-border-hover);
 }
 
@@ -264,7 +265,6 @@
 .field__textarea:focus {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .field__select-wrap {
@@ -422,7 +422,7 @@
 }
 
 .switch__input:checked + .switch__track .switch__thumb {
-  transform: translateX(14px);
+  transform: translateX(16px);
   background: var(--color-on-accent);
 }
 
@@ -532,20 +532,14 @@
   cursor: not-allowed;
 }
 
-/* --- Control segmentado .segmented (5.5) ------------------------------- */
-
-.field--segmented .segmented {
-  width: 200px;
-}
+/* --- Control segmentado .segmented (5.5 y 18.3) ------------------------- */
 
 .segmented {
   display: flex;
   align-items: stretch;
-  height: var(--size-control);
-  padding: 2px;
+  height: var(--size-field);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-field);
 }
 
 .field--segmented.is-error .segmented {
@@ -555,16 +549,23 @@
 .segmented__option {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm);
+  padding: 0 13px;
   font: var(--font-weight-control) var(--font-size-control)/var(--font-line-control) var(--font-ui);
-  letter-spacing: var(--font-tracking-control);
+  white-space: nowrap;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: background-color var(--motion-base) var(--ease-standard),
-    color var(--motion-base) var(--ease-standard);
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
+}
+
+.segmented__option + .segmented__option {
+  border-left: 1px solid var(--color-border);
+}
+
+.segmented__option > span {
+  display: inline-flex;
 }
 
 .segmented__option input {
@@ -582,15 +583,14 @@
 }
 
 .segmented__option.is-checked {
-  background: var(--color-accent-tint);
-  color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
-.segmented__option input:focus-visible + span {
+.segmented__option:has(input:focus-visible) {
   outline: var(--size-focus-ring) solid var(--color-focus);
-  outline-offset: 0;
-  border-radius: var(--radius-sm);
+  outline-offset: 2px;
+  z-index: 1;
 }
 
 /* --- Chip de fuente .source-chip (5.6) --------------------------------- */
@@ -1624,27 +1624,28 @@
   flex: none;
 }
 
-/* --- Progreso .progress (6.1) ------------------------------------------ */
+/* --- Progreso .progress (18.4): un trazo inclinado por plano ------------- */
 
 .progress {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-6);
 }
 
 .progress__bar {
+  --progress-step: calc(100% / var(--progress-total, 1));
   width: var(--size-progress-bar);
-  height: var(--size-track);
-  border-radius: var(--radius-pill);
-  background: var(--color-track);
-  overflow: hidden;
+  height: 14px;
+  transform: skewX(-14.5deg);
+  background: var(--color-scrollbar);
+  mask-image: linear-gradient(90deg, #000 70%, transparent 70%);
+  mask-size: var(--progress-step) 100%;
 }
 
 .progress__fill {
   width: 0;
   height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
+  background: var(--color-text);
   transition: width var(--motion-base) var(--ease-out);
 }
 
@@ -1653,17 +1654,15 @@
   align-items: center;
   gap: 4px;
   font: var(--font-weight-control) var(--font-size-control)/var(--font-line-control) var(--font-ui);
-  letter-spacing: var(--font-tracking-control);
-  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.progress__soundbites {
   color: var(--color-text-secondary);
 }
 
 .progress.is-complete .progress__fill {
-  background: var(--color-success);
-}
-
-.progress.is-complete .progress__label {
-  color: var(--color-success);
+  background: var(--color-accent);
 }
 
 /* --- Movimiento reducido (8) ------------------------------------------- */

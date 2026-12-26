@@ -1,7 +1,7 @@
 // Punto de entrada del renderer: monta todos los módulos en index.html, guarda el
 // estado, cablea los flujos y resuelve los atajos de teclado.
 
-import { formatDate, buildShotlist } from '../core/shotlist-format.js';
+import { formatDate, buildShotlist, imagesDuration } from '../core/shotlist-format.js';
 import {
   updateShot,
   setInterview,
@@ -20,11 +20,13 @@ import {
   confirmReplaceOriginal,
   confirmRetranscribe,
 } from './feedback.js';
+import { mount as mountAbout } from './about.js';
 import { openInterviewPicker } from './interview-picker.js';
 import { button, setDisabled, tooltip } from './ui-kit.js';
 import { mount as mountPlayer, shotLabel } from './player.js';
 import { mount as mountFilmstrip } from './filmstrip.js';
 import { mount as mountEditor } from './shot-editor.js';
+import { mount as mountShotContext } from './shot-context.js';
 import { headerErrors, mountHome, mountChips, mountHeaderFields } from './setup-panel.js';
 import {
   mountProgress,
@@ -32,6 +34,7 @@ import {
   mountTranslateAll,
   mountPreview,
   missingSummary,
+  soundbitesLabel,
 } from './output-panel.js';
 import { createState, buildDraft, textName } from './state.js';
 import { createLoadFlow } from './flow-load.js';
@@ -58,6 +61,9 @@ const dom = {
   queueStatusShort: document.getElementById('queue-status-short'),
   bannerRegion: document.getElementById('banner-region'),
   playerRoot: document.getElementById('player-root'),
+  timelineRoot: document.getElementById('timeline-root'),
+  benchInfo: document.getElementById('bench-info'),
+  shotContextRoot: document.getElementById('shot-context-root'),
   filmstripRoot: document.getElementById('filmstrip-root'),
   headerFieldsRoot: document.getElementById('header-fields-root'),
   editorRoot: document.getElementById('editor-root'),
@@ -96,11 +102,14 @@ const headerFields = mountHeaderFields(dom.headerFieldsRoot, { onChange: onHeade
 headerFields.setHeader(state.header);
 
 const player = mountPlayer(dom.playerRoot, {
+  timelineRoot: dom.timelineRoot,
   onShotChange: onPlayerShotChange,
   onError: onPlayerError,
 });
 
 const filmstrip = mountFilmstrip(dom.filmstripRoot, { onSelect: onFilmstripSelect });
+
+const shotContext = mountShotContext(dom.shotContextRoot, { onSelect: onFilmstripSelect });
 
 const editor = mountEditor(dom.editorRoot, {
   onPatch: (number, patch) => {
@@ -132,9 +141,18 @@ const queueSlots = createQueueSlots({
   },
 });
 
+mountAbout(document.getElementById('about-button'), {
+  modalRoot: dom.modalRoot,
+  loadVersion: dsw.appVersion,
+  openRepository: dsw.openRepository,
+});
+
 const chips = mountChips(dom.topbarSources, { onChange: (kind) => loader.pick(kind) });
 
-const progressPanel = mountProgress(dom.topbarActions, { onGenerate: () => generateFlow.generate() });
+const progressPanel = mountProgress(dom.topbarActions, {
+  progressRoot: dom.benchInfo,
+  onGenerate: () => generateFlow.generate(),
+});
 dom.topbarActions.hidden = true;
 
 const previewToggle = mountPreviewToggle(progressPanel.buttonsEl, {
@@ -345,8 +363,7 @@ function refreshAll() {
   editor.setVideoLoaded(state.video.loaded);
 
   filmstrip.refreshStatus(state.shots);
-  player.refreshCompletions(state.shots);
-  filmstrip.setSelected(state.selected);
+  filmstrip.setSelected(state.selected, { reveal: !player.isScrubbing() });
 
   editor.render({
     shots: state.shots,
@@ -356,11 +373,14 @@ function refreshAll() {
     showErrors: state.showErrors,
   });
 
+  shotContext.update({ text: currentShotlist(), shots: state.shots, number: state.selected });
+  headerFields.setImages(imagesDuration(state.shots, fps));
   headerFields.showErrors(state.showErrors ? headerErrors(state.header) : {});
 
   progressPanel.update({
     done: done.done,
     total: done.total,
+    soundbites: soundbitesLabel(state.shots),
     missingLines: missingSummary({ headerErrors: headerErrors(state.header), shots: state.shots }),
     fileName: textName(state.video.name),
   });
@@ -375,11 +395,16 @@ function refreshAll() {
   if (previewFlow.isOpen()) refreshPreview();
 }
 
+// El shotlist con lo que hay, faltas incluidas.
+function currentShotlist() {
+  return buildShotlist({ header: state.header, shots: state.shots, fps: fpsOf() }, { strict: false });
+}
+
 // La vista previa solo se recalcula con la columna abierta (y al abrirla).
 function refreshPreview() {
   if (!state.xml.parsed || state.shots.length === 0) return;
   previewPanel.update({
-    text: buildShotlist({ header: state.header, shots: state.shots, fps: fpsOf() }, { strict: false }),
+    text: currentShotlist(),
     shots: state.shots,
     currentNumber: state.selected,
     fileName: textName(state.video.name),
@@ -458,7 +483,7 @@ function enterWorkspace() {
   if (wasHidden) {
     // Al desaparecer la pantalla de inicio, el foco no debe perderse.
     const target =
-      dom.playerRoot.querySelector('.player__timeline') ||
+      dom.timelineRoot.querySelector('.player__timeline') ||
       dom.editorRoot.querySelector('input, select, textarea, button');
     if (target && typeof target.focus === 'function') target.focus();
   }
@@ -481,7 +506,7 @@ function announce(text) {
   dom.srStatus.textContent = text;
 }
 
-// Pinta el indicador de la cola en la barra superior (15.2.2). `null` lo oculta.
+// Pinta el indicador de la cola en la mesa (15.2.2). `null` lo oculta.
 function setQueueStatus(text) {
   if (text === null) {
     dom.queueStatus.hidden = true;

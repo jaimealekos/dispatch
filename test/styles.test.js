@@ -21,7 +21,7 @@ const CSP =
   "font-src 'self'; base-uri 'none'; form-action 'none'";
 
 const IDS = [
-  'app', 'topbar', 'topbar-sources', 'topbar-actions', 'banner-region',
+  'app', 'topbar', 'about-button', 'topbar-sources', 'topbar-actions', 'banner-region',
   'home', 'home-zones', 'home-status', 'workspace', 'player-root',
   'filmstrip-root', 'header-fields-root', 'editor-root', 'preview-pane',
   'drop-overlay', 'toast-region', 'modal-root', 'sr-status',
@@ -32,7 +32,7 @@ const BLOCKS = [
   'shot-card', 'header-fields', 'shot-editor', 'preview', 'preview-pane',
   'preview-toggle', 'translate-button', 'transcribe-button', 'sidebar__editor', 'modal',
   'toast', 'field', 'switch', 'segmented', 'source-chip', 'tooltip',
-  'button', 'icon-button', 'progress', 'interview-picker',
+  'button', 'icon-button', 'progress', 'interview-picker', 'wordmark', 'about',
 ];
 
 test('index.html contiene los ids y la CSP del contrato', () => {
@@ -81,6 +81,9 @@ test('tokens.css declara todas las variables de la sección 1 del diseño', () =
 
   // --size-detect-list-max se borró con el modal 15.1 (17.15).
   keys.delete('--size-detect-list-max');
+  // Las que retira la sección 18.1.
+  const [, retired] = design.match(/^- Variables retiradas: (.+)$/m);
+  for (const [key] of retired.matchAll(/--[a-z0-9-]+/g)) keys.delete(key);
 
   for (const key of keys) {
     assert.ok(tokens.includes(`${key}:`), `falta la variable ${key} en tokens.css`);
@@ -145,7 +148,6 @@ test('§17: tokens, clases del selector y de la cola en la barra', () => {
     '.queue-status__label',
     '.queue-status__short',
     '.shot-card__spinner',
-    '.shot-card.is-processing .shot-card__status',
     '.shot-card.is-processing .shot-card__spinner',
     '.interviews-button',
     '.shot-card__untranscribed',
@@ -167,4 +169,12 @@ test('§17.10: la barra superior deja sitio al botón Interviews…', () => {
   assert.match(screens, /\.topbar__brand\s*\{[^}]*white-space:\s*nowrap/);
   assert.match(screens, /\.topbar__sources\s*\{[^}]*min-width:\s*0/);
   assert.match(tokens, /@media \(max-width: 1679px\)\s*\{\s*:root\s*\{\s*--size-chip-max:\s*200px/);
+});
+
+test('el letrero lleva un trazo por letra, cada uno con su turno en la animación', () => {
+  const button = read('renderer/index.html').match(/id="about-button"[\s\S]*?<\/button>/)[0];
+  const letters = button.split('</svg>')[1].match(/<path /g).length;
+  assert.equal(letters, 'Dispatch'.length);
+  const turns = allCss().match(/\.wordmark\.is-playing > path:nth-of-type\(\d\)/g);
+  assert.equal(turns.length, letters);
 });

@@ -1,9 +1,24 @@
 // Constantes de la aplicación. Única fuente de valores por defecto y listas cerradas.
 
-export const APP_NAME = 'Dopesheet Writer';
+export const APP_NAME = 'Dispatch';
+
+// Textos de la ventana «Acerca de», bajo el letrero.
+export const ABOUT = {
+  tagline: 'Express dopesheet writer for news agency packages',
+  creditsTitle: 'Credits',
+  author: 'Jaime Alekos Miralles',
+  role: 'Idea, design and direction',
+};
+
+// Única página externa que abre el programa.
+export const REPOSITORY_URL = 'https://github.com/jaimealekos/dispatch';
+
+// Carpeta de datos (ajustes y borradores). Conserva el nombre que tenía la aplicación antes de
+// llamarse Dispatch: cambiarla dejaría atrás los borradores guardados.
+export const USER_DATA_DIR = 'Dopesheet Writer';
 
 export const SHOT_SIZES = ['Wide shot', 'Mid shot', 'Close-up'];
-export const MOVEMENTS = ['Pan right', 'Pan left', 'Tilt up', 'Tilt down'];
+export const MOVEMENTS = ['Pan left', 'Pan right', 'Tilt up', 'Tilt down'];
 export const GENDERS = ['man', 'woman'];
 
 export const DEFAULT_LOCATION = 'MADRID, SPAIN';

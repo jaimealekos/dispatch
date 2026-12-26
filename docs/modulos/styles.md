@@ -9,7 +9,7 @@ Responsabilidad: `renderer/index.html` (esqueleto estático y CSP) y `renderer/s
 - Referencia obligatoria: `docs/DISENO-GRAFICO.md` (léelo entero). Sus valores se copian tal cual; los nombres de clase son los suyos. Los demás módulos de interfaz construyen el DOM de cada componente con esos mismos nombres: no inventes clases nuevas salvo las de esqueleto listadas abajo.
 
 ## Esqueleto de `index.html`
-`<!doctype html><html lang="en">`, `<meta charset="utf-8">`, `<title>Dopesheet Writer</title>`, `<link rel="stylesheet" href="styles.css">`, `<script type="module" src="app.js"></script>` al final del `body`, y esta `<meta http-equiv="Content-Security-Policy">`:
+`<!doctype html><html lang="en">`, `<meta charset="utf-8">`, `<title>Dispatch</title>`, `<link rel="stylesheet" href="styles.css">`, `<script type="module" src="app.js"></script>` al final del `body`, y esta `<meta http-equiv="Content-Security-Policy">`:
 `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' file: blob:; font-src 'self'; base-uri 'none'; form-action 'none'`.
 (Por la CSP no hay `style="..."` en el HTML ni scripts en línea; los módulos usan solo la API CSSOM `el.style.propiedad = ...`.)
 
@@ -17,7 +17,7 @@ Responsabilidad: `renderer/index.html` (esqueleto estático y CSP) y `renderer/s
 <body>
 <div class="app" id="app">
   <header class="topbar" id="topbar">
-    <div class="topbar__brand">Dopesheet Writer</div>
+    <div class="topbar__brand">Dispatch</div>
     <div class="topbar__sources" id="topbar-sources" hidden></div>
     <div class="topbar__actions" id="topbar-actions" hidden></div>
   </header>
@@ -41,7 +41,7 @@ Responsabilidad: `renderer/index.html` (esqueleto estático y CSP) y `renderer/s
 </div>
 </body>
 ```
-El `.home__inner` (título «Dopesheet Writer», lead «Load the edited video and its XML to start writing the shotlist.», `.home__zones` vacío con id `home-zones` donde `setup-panel` mete las dos zonas, `.home__hint`, `.home__status` oculto con id `home-status`) va escrito en el HTML con los textos de la sección 4.2 del diseño. El `.drop-overlay` lleva el icono `drop` inline (svg con las reglas de la sección 3) y los textos de 6.4. Los ids de arriba son contrato: los usa `app.js` para montar cada módulo.
+El `.home__inner` (título «Dispatch», lead «Load the edited video and its XML to start writing the shotlist.», `.home__zones` vacío con id `home-zones` donde `setup-panel` mete las dos zonas, `.home__hint`, `.home__status` oculto con id `home-status`) va escrito en el HTML con los textos de la sección 4.2 del diseño. El `.drop-overlay` lleva el icono `drop` inline (svg con las reglas de la sección 3) y los textos de 6.4. Los ids de arriba son contrato: los usa `app.js` para montar cada módulo.
 
 ## Hoja `styles.css`
 - Bloque `:root` de variables y el `@media (prefers-color-scheme: light)` copiados del diseño (sección 1); media queries de la sección 11 (`(max-width: 1280px)`, `(min-width: 1680px)`, `(max-height: 760px)`) y `prefers-reduced-motion` de la sección 8.
@@ -67,3 +67,7 @@ Todo lo de la sección 13 de `docs/DISENO-GRAFICO.md` sustituye a lo anterior qu
 
 ## Comando de pruebas
 `node --test test/styles.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+Vale la sección 18 del diseño: tema único, mesa `.bench` con `#bench-info`, `#timeline-root` y `#filmstrip-root`, y `#shot-context-root` en la columna del editor.

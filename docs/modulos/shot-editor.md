@@ -72,3 +72,7 @@ No lanza; un `number` inexistente en `render` lanza `RangeError('Shot <n> does n
 
 ## Comando de pruebas
 `node --test test/shot-editor.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+Shot size y Camera movement son segmentados; la ayuda del conmutador de entrevista pasa a su tooltip.

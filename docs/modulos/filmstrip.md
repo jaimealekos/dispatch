@@ -41,3 +41,7 @@ export function mount(root: HTMLElement, o: { onSelect: (number: number) => void
 
 ## Comando de pruebas
 `node --test test/filmstrip.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+`setShots(shots, fps, totalFrames)`: cada plano se coloca a escala. Exporta `textLines(shot)` y `speakerLabel(shot)` para la pista de texto. Sin divisor ni duración en la tarjeta.

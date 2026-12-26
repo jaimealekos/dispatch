@@ -33,14 +33,6 @@ function shotsWithInterviews() {
   });
 }
 
-// Dos planos de imagen sin anotar: ninguno está completo.
-function shotsIncomplete() {
-  return [
-    { number: 1, startFrame: 0, endFrame: 100, size: '', movement: '', description: '', interview: false },
-    { number: 2, startFrame: 100, endFrame: 200, size: '', movement: '', description: '', interview: false },
-  ];
-}
-
 test('shotAtFrame devuelve el plano por startFrame, con hueco y extremos', () => {
   const shots = shotsWithHole();
   assert.equal(shotAtFrame(shots, 0), 1);
@@ -276,14 +268,16 @@ function mountPlayer() {
   globalThis.window = { innerWidth: 1200 };
   const root = new FakeNode('div');
   const changes = [];
+  const timelineRoot = new FakeNode('div');
   const player = mount(root, {
+    timelineRoot,
     onShotChange: (number) => changes.push(number),
     onError: (error) => changes.push(`error: ${error.message}`),
   });
   return {
     player,
     changes,
-    timeline: findByClass(root, 'player__timeline'),
+    timeline: findByClass(timelineRoot, 'player__timeline'),
     video: findByClass(root, 'player__video'),
   };
 }
@@ -408,50 +402,20 @@ test('la barra: sin planos no reproduce', async () => {
   assert.equal(harness.player.isPlaying(), false);
 });
 
-// --- línea de planos completos bajo la pista ------------------------------
+// --- regla de tiempo ------------------------------------------------------
 
-test('setShots pinta una marca por plano completo y solo por esos', async () => {
+test('setShots pinta la regla con rótulos y marcas menores', async () => {
   const harness = await loadPlayer();
-  const done = findByClass(harness.timeline, 'player__done');
-  const marks = findAllByClass(done, 'player__done-shot');
+  const ruler = findByClass(harness.timeline, 'player__ruler');
+  const labels = findAllByClass(ruler, 'player__tick--major').map((mark) => mark.textContent);
 
-  assert.equal(marks.length, 2);
-  assert.equal(marks[0].style.left, '0%');
-  assert.equal(marks[0].style.width, '25%');
-  assert.equal(marks[1].style.left, '65%');
-  assert.equal(marks[1].style.width, '35%');
+  assert.deepEqual(labels, ['0:00', '0:05', '0:10', '0:15']);
+  assert.ok(findAllByClass(ruler, 'player__tick').length > labels.length);
 });
 
-test('sin planos completos la línea de completos queda vacía', async () => {
-  const harness = await loadPlayer({ shots: shotsIncomplete() });
-  const done = findByClass(harness.timeline, 'player__done');
+test('sin fotogramas la regla queda vacía', async () => {
+  const harness = await loadPlayer({ shots: null });
+  harness.player.setShots([], FPS, 0);
 
-  assert.equal(done.children.length, 0);
-  assert.equal(findAllByClass(done, 'player__done-shot').length, 0);
-});
-
-test('refreshCompletions repinta las marcas sin cambiar el plano actual', async () => {
-  const harness = await loadPlayer({ shots: shotsIncomplete() });
-  harness.player.selectShot(2);
-  const done = findByClass(harness.timeline, 'player__done');
-  assert.equal(findAllByClass(done, 'player__done-shot').length, 0);
-
-  const completed = shotsIncomplete().map((shot) => ({ ...shot, size: 'Wide', description: 'Plano' }));
-  harness.player.refreshCompletions(completed);
-
-  assert.equal(findAllByClass(done, 'player__done-shot').length, 2);
-  assert.equal(harness.player.getCurrentShot(), 2);
-});
-
-test('refreshCompletions borra las marcas antiguas al dejar de estar completos', async () => {
-  const harness = await loadPlayer({ shots: shotsIncomplete() });
-  const done = findByClass(harness.timeline, 'player__done');
-  const completed = shotsIncomplete().map((shot) => ({ ...shot, size: 'Wide', description: 'Plano' }));
-
-  harness.player.refreshCompletions(completed);
-  assert.equal(findAllByClass(done, 'player__done-shot').length, 2);
-
-  harness.player.refreshCompletions(shotsIncomplete());
-
-  assert.equal(findAllByClass(done, 'player__done-shot').length, 0);
+  assert.equal(findByClass(harness.timeline, 'player__ruler').children.length, 0);
 });

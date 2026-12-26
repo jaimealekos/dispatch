@@ -1,8 +1,8 @@
-// Tira horizontal de tarjetas de plano según docs/DISENO-GRAFICO.md 6.6.
+// Tira de planos de la mesa de montaje (docs/DISENO-GRAFICO.md 18.4): cada plano ocupa su sitio
+// en el tiempo, con una pista de imagen y otra de texto que se llena al anotar.
 // No toca `document` a nivel de módulo: solo dentro de mount.
 
 import { el, icon, spinner, tooltip } from './ui-kit.js';
-import { formatShotSeconds } from '../core/timecode.js';
 import { isShotComplete, soundbiteIndex } from '../core/shot-model.js';
 
 const THUMB_ERROR_TOOLTIP = "Couldn't read this frame";
@@ -38,6 +38,25 @@ export function nextIndexForKey(key, current, total) {
   }
 }
 
+// Caracteres de texto que representa cada renglón de la pista de texto, y renglones como máximo.
+const CHARS_PER_LINE = 16;
+const MAX_LINES = 5;
+
+/** Renglones que dibuja la pista de texto para lo escrito en un plano. */
+export function textLines(shot) {
+  const written = shot.interview
+    ? shot.soundbite.translation || shot.soundbite.original
+    : shot.description;
+  return Math.min(Math.ceil((written ?? '').trim().length / CHARS_PER_LINE), MAX_LINES);
+}
+
+/** Rótulo del hablante en la pista de texto: «Nombre, Profesión», o '' si no hay nombre. */
+export function speakerLabel(shot) {
+  if (!shot.interview) return '';
+  const { name, profession } = shot.soundbite;
+  return [name, profession].filter((part) => (part ?? '').trim() !== '').join(', ');
+}
+
 export function mount(root, o) {
   const onSelect = o.onSelect;
 
@@ -55,10 +74,10 @@ export function mount(root, o) {
 
   let shots = [];
   let fps = 25;
+  let totalFrames = 0;
   let selected = 0;
   let progress = null;
   let progressFill = null;
-  let divider = null;
   // Plano en proceso y su tipo (15.2.3): se refleja en el aria-label y en la marca.
   let processing = { number: null, kind: null };
   // Planos en espera en alguna de las colas (15.2): no llevan la marca de 17.11.
@@ -69,10 +88,6 @@ export function mount(root, o) {
 
   function shotByNumber(number) {
     return shots.find((shot) => shot.number === number) || null;
-  }
-
-  function buildDivider() {
-    return el('li', { class: 'filmstrip__divider', role: 'none', 'aria-hidden': 'true' });
   }
 
   function processingKind(number) {
@@ -108,11 +123,21 @@ export function mount(root, o) {
     );
     card.badge.hidden = !shot.interview;
     card.badge.textContent = shot.interview ? `SB ${soundbite}` : '';
+    card.speaker.textContent = speakerLabel(shot);
+    card.speaker.hidden = card.speaker.textContent === '';
+    applyLines(card, textLines(shot));
+  }
+
+  function applyLines(card, count) {
+    if (card.lines.children.length === count) return;
+    card.lines.textContent = '';
+    for (let index = 0; index < count; index += 1) {
+      card.lines.append(el('i', { class: 'shot-card__line' }));
+    }
   }
 
   function buildCard(shot) {
     const li = el('li', { class: 'shot-card is-loading', role: 'option', tabindex: '-1' });
-    const image = el('img', { class: 'shot-card__image', alt: '' });
     const errorIcon = icon('image-off');
     errorIcon.hidden = true;
     const badge = el('span', { class: 'shot-card__badge', hidden: true });
@@ -121,19 +146,25 @@ export function mount(root, o) {
       { class: 'shot-card__untranscribed', 'aria-hidden': 'true' },
       icon('transcribe'),
     );
-    const thumb = el('div', { class: 'shot-card__thumb' }, image, errorIcon, badge, untranscribed);
+    const thumb = el('div', { class: 'shot-card__thumb' }, errorIcon);
     const numberEl = el('span', { class: 'shot-card__number', text: String(shot.number) });
-    const durationEl = el('span', {
-      class: 'shot-card__duration',
-      text: formatShotSeconds(shot.endFrame - shot.startFrame, fps),
-    });
-    const statusEl = el('span', { class: 'shot-card__status', 'aria-hidden': 'true' });
     const spinnerEl = spinner();
     spinnerEl.classList.add('shot-card__spinner');
-    const meta = el('div', { class: 'shot-card__meta' }, numberEl, durationEl, statusEl, spinnerEl);
-    li.append(thumb, meta);
+    const meta = el('div', { class: 'shot-card__meta' }, numberEl, badge, spinnerEl);
+    const speaker = el('p', { class: 'shot-card__speaker' });
+    const lines = el('div', { class: 'shot-card__lines' });
+    const text = el(
+      'div',
+      { class: 'shot-card__text', 'aria-hidden': 'true' },
+      speaker,
+      lines,
+      untranscribed,
+    );
+    li.append(meta, thumb, text);
+    li.style.left = `${(shot.startFrame / totalFrames) * 100}%`;
+    li.style.width = `${((shot.endFrame - shot.startFrame) / totalFrames) * 100}%`;
 
-    const card = { li, image, errorIcon, badge, error: false };
+    const card = { li, thumb, errorIcon, badge, speaker, lines, error: false };
     cards.set(shot.number, card);
     applyStatus(shot, card);
 
@@ -143,23 +174,10 @@ export function mount(root, o) {
     return li;
   }
 
-  function positionDivider() {
-    const firstInterview = shots.findIndex((shot) => shot.interview);
-    if (firstInterview === -1) {
-      if (divider) divider.remove();
-      divider = null;
-      return;
-    }
-    if (!divider) divider = buildDivider();
-    list.insertBefore(divider, cards.get(shots[firstInterview].number).li);
-  }
-
   function render() {
     list.textContent = '';
     cards.clear();
-    divider = null;
     for (const shot of shots) list.append(buildCard(shot));
-    positionDivider();
   }
 
   function applyThumbnail(number, dataUrl) {
@@ -167,14 +185,12 @@ export function mount(root, o) {
     card.li.classList.remove('is-loading');
     if (dataUrl === null) {
       card.error = true;
-      card.image.removeAttribute('src');
-      card.image.hidden = true;
+      card.thumb.style.backgroundImage = '';
       card.errorIcon.hidden = false;
       card.li.classList.add('is-thumb-error');
     } else {
       card.error = false;
-      card.image.src = dataUrl;
-      card.image.hidden = false;
+      card.thumb.style.backgroundImage = `url("${dataUrl}")`;
       card.errorIcon.hidden = true;
       card.li.classList.remove('is-thumb-error');
     }
@@ -207,7 +223,8 @@ export function mount(root, o) {
   }
   list.addEventListener('keydown', onKeyDown);
 
-  function setShots(nextShots, nextFps) {
+  // `nextTotalFrames` es la duración del vídeo: fija la escala, la misma que la regla.
+  function setShots(nextShots, nextFps, nextTotalFrames) {
     const preserved = new Map();
     for (const [number, dataUrl] of loadedThumbs) {
       if (dataUrl === null) continue;
@@ -219,6 +236,9 @@ export function mount(root, o) {
     }
     shots = nextShots;
     fps = nextFps;
+    totalFrames = nextTotalFrames;
+    // La lámina que comparten regla y tira se ensancha con el número de planos.
+    root.parentElement?.style.setProperty('--bench-shots', String(shots.length));
     if (shots.length === 0) selected = 0;
     else if (!shotByNumber(selected)) selected = shots[0].number;
     loadedThumbs.clear();
@@ -226,11 +246,11 @@ export function mount(root, o) {
     for (const [number, dataUrl] of preserved) applyThumbnail(number, dataUrl);
   }
 
-  function setSelected(number) {
+  function setSelected(number, { reveal = true } = {}) {
     if (!cards.has(number)) throw new RangeError(`Shot ${number} does not exist.`);
     selected = number;
     markSelection(number);
-    cards.get(number).li.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    if (reveal) cards.get(number).li.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   function setThumbnail(number, dataUrl) {
@@ -268,7 +288,6 @@ export function mount(root, o) {
       const card = cards.get(shot.number);
       if (card) applyStatus(shot, card);
     }
-    positionDivider();
   }
 
   // Marca en la tira el plano en proceso (15.2.3). `null` lo quita.
@@ -310,7 +329,6 @@ export function mount(root, o) {
     queued = new Set();
     progress = null;
     progressFill = null;
-    divider = null;
   }
 
   return {

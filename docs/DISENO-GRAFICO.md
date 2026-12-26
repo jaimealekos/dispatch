@@ -1,4 +1,6 @@
-# Diseño gráfico — Dopesheet Writer
+# Diseño gráfico — Dispatch
+
+> La sección 18 (papel y bermellón, mesa de montaje) manda sobre todo lo anterior donde no coincidan: colores, tipografía, layout, reproductor, tira, cabecera y editor.
 
 Único documento visual del proyecto. Manda sobre cualquier valor visual del código (`renderer/styles.css`, `renderer/index.html`). Todo valor de este documento se copia tal cual; si hace falta uno que no está aquí, se añade aquí primero.
 
@@ -364,7 +366,7 @@ Reglas del reproductor:
 ```
 .home  (main)  overflow auto; padding 12vh 24px 48px; background --color-bg
 └── .home__inner       max-width 880px; margin 0 auto
-    ├── .home__title   display: «Dopesheet Writer»
+    ├── .home__title   display: «New shotlist»
     ├── .home__lead    body, text-secondary, margin-top 8px: «Load the edited video and its XML to start writing the shotlist.»
     ├── .home__zones   margin-top 32px; grid 2 columnas 1fr 1fr; gap 24px
     │   ├── .dropzone.dropzone--video
@@ -2066,3 +2068,48 @@ Nuevas:
   - tras el modal de 6.11, donde estaba `.interview-detect*`: `.modal.interview-picker`, `.interview-picker__chart`, `__chart-head`, `__legend`, `__legend-item` (`--image`, `--interview`, `--silent`, `--threshold`, `.is-note`), `__swatch`, `__status` (`.is-playing`, `.is-error`), `__status-text`, `__status-progress`, `__status-fill`, `__plot`, `__axis`, `__axis-label` (`--cap`, `--threshold`), `__scroller`, `__track`, `__bars`, `__threshold`, `__bar` (`.is-interview`, `.is-boundary`, `.is-boundary-end`, `.is-capped`, `.is-playing`, `.is-linked`, `:hover`, `:focus-visible`, `:active`), `__fill`, `__speech`, `.interview-picker.has-voices …`, `.interview-picker.no-transcriber …`, `.interview-picker.is-dragging`, `__rail`, `__handle`, `__handle::before`, `__handle:focus-visible .interview-picker__grip`, `__grip`, `__peek` (`.is-visible`), `__peek-thumb` (`.is-loading`, `.is-thumb-error`), `__peek-image`, `__peek-label`, `__notes`, `__note`, `__note--more`, `__rows-head`, `__count`, `__bulk`, `__bulk-label`, `__rows`, `__rows:focus-visible`, `__row` (`.is-transcribed`, `.is-linked`, `:hover`), `__pick`, `__shot`, `__length`, `__voice`, `__language` (y `.field__select:disabled` dentro), `__done`, `__empty`, `__estimate`, `__audio`; `@keyframes picker-preview-progress`; entradas en el bloque `prefers-reduced-motion`.
 - `renderer/css/screens.css`: topbar → `.topbar__brand` (`flex: none; white-space: nowrap`), `.topbar__sources` (`min-width: 0`); shot-card → `.shot-card__untranscribed`, `.shot-card.is-untranscribed .shot-card__untranscribed`.
 - `renderer/index.html`: sin cambios (el botón lo monta `app.js` dentro de `.topbar__buttons`, que crea `output-panel`).
+
+## 18. Dispatch: papel y bermellón, mesa de montaje
+
+Manda sobre las secciones anteriores. Valores exactos: `renderer/css/tokens.css`.
+
+### 18.1 Tokens
+
+- Tema único, claro. Papel `#eeebe3`, papel alto `#f8f6f0` (mesa, campos), grises cálidos `#e4e0d5` y `#d6d1c4`, tinta `#17171a`, `#4b4a46`, `#63615a`.
+- Un solo acento, bermellón `#cc4024`: selección, acción principal y marca. Las entrevistas no tienen color propio: rayado y «SB n».
+- Verde, ocre y granate solo en avisos, siempre con icono y texto.
+- Geist (`renderer/fonts`, licencia OFL) en toda la interfaz, con cifras tabulares. Radio de 2 px. El letrero va trazado en el HTML.
+- Campo con foco: borde de 1 px en acento, sin anillo.
+- Variables retiradas: `--color-cut`, `--color-on-interview`, `--font-size-overline`, `--size-age`, `--size-badge-h`, `--size-cut-h`, `--size-done-h`, `--size-gender`, `--size-header-date`, `--size-playhead`, `--size-shot-select-col`, `--size-status-dot`, `--size-track-hover`, `--space-half`.
+- Icono: `assets/icon.svg`; el `.ico` usa tres líneas en vez de cinco hasta 32 px.
+
+### 18.2 Layout
+
+Cabecera (letrero, fuentes, acciones). Debajo, vídeo y editor (47 %), y Preview si está abierta. Al pie, la mesa a todo el ancho.
+
+### 18.3 Editor
+
+- Cabecera: «Shot n», tiempos, lo que falta y conmutador de entrevista (su ayuda, en el tooltip).
+- Tipo de plano y movimiento: segmentados. El movimiento se vacía pulsando la opción marcada, o con Supr.
+- Descripción de tres líneas; crece hasta seis.
+- Ficha del reportaje en celdas sin caja; Images es calculado.
+- `shot-context`: líneas del anterior, el actual y el siguiente tal como saldrán. Clic = ir al plano. Oculto en entrevistas.
+
+### 18.4 Mesa
+
+- Información: «n of m shots», medidor con un trazo inclinado por plano, entrevistas y cola.
+- Regla, miniaturas y pista de texto comparten escala. El cabezal las cruza.
+- Pista de texto: hueca si falta algo, llena si está completo, un renglón cada 16 caracteres (máximo 5). Entrevista: rayado y nombre del hablante.
+- Planos incompletos con la miniatura al 50 %.
+- Mínimo de 36 px de media por plano; a partir de ahí la mesa se desplaza y sigue a la selección.
+
+### 18.5 Ventanas bajas
+
+Hasta 860 px de alto se reducen cabecera, letrero y pistas; hasta 760 px, otra vez las pistas. Si el editor no cabe, se desplaza él solo.
+
+### 18.6 Letrero y «Acerca de»
+
+- Letrero: un botón. Al pasar el puntero, una sola pasada de 1,4 s: las líneas del icono se recogen en el corte y se reescriben de arriba abajo, y el color de acento recorre las letras, que no se mueven. Si el puntero sale, la pasada termina.
+- Clic: ventana con el letrero al 300 % y debajo, nombre y versión, lema, créditos y enlace al repositorio (`ABOUT` y `REPOSITORY_URL`, `core/config.js`). El programa queda al 50 % tras un velo de papel (`--color-veil`).
+- Se cierra con un clic en cualquier sitio, dentro o fuera (salvo el enlace, que se abre en el navegador), o con Esc, Intro o Espacio. El foco vuelve a donde estaba.
+- Con movimiento reducido no hay animación.

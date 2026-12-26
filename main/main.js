@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 import { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } from 'electron';
 
-import { SPELLCHECK_LANGUAGES, TRANSCRIBER_DIR_NAME, VOICE_TOOL_FILE } from '../core/config.js';
+import {
+  APP_NAME,
+  SPELLCHECK_LANGUAGES,
+  TRANSCRIBER_DIR_NAME,
+  USER_DATA_DIR,
+  VOICE_TOOL_FILE,
+} from '../core/config.js';
 import { parseXmeml } from '../core/xml-shots.js';
 import { registerIpc } from './ipc.js';
 import { chooseSpellcheckLanguages } from './spellcheck.js';
@@ -17,8 +23,8 @@ import { computeWidthChange } from './window-width.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Color de fondo: --color-bg del tema oscuro de docs/DISENO-GRAFICO.md.
-const BACKGROUND_COLOR = '#0e0f11';
+// Color de fondo: --color-bg de docs/DISENO-GRAFICO.md.
+const BACKGROUND_COLOR = '#eeebe3';
 
 // Tamaño inicial y mínimo de la ventana principal.
 const WINDOW_WIDTH = 1760;
@@ -64,7 +70,8 @@ function createWindow() {
     minHeight: MIN_HEIGHT,
     show: false,
     backgroundColor: BACKGROUND_COLOR,
-    title: 'Dopesheet Writer',
+    title: APP_NAME,
+    icon: path.join(dirname, '..', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -106,6 +113,9 @@ function applySpellcheck() {
   session.defaultSession.setSpellCheckerLanguages(languages);
 }
 
+// Antes del bloqueo de instancia única: el bloqueo vive en esta carpeta.
+app.setPath('userData', path.join(app.getPath('appData'), USER_DATA_DIR));
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -135,6 +145,7 @@ if (!app.requestSingleInstanceLock()) {
       transcriberStatus: () => transcriberStatus(voicePaths),
       voiceDetector: createVoiceDetector({ paths: voicePaths }),
       adjustWindowWidth,
+      appVersion: app.getVersion(),
     });
 
     session.defaultSession.setPermissionRequestHandler((_window, _permission, callback) => callback(false));

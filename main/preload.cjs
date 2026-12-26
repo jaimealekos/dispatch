@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('dsw', {
     invoke('dsw:transcribe', videoPath, startSeconds, endSeconds, language),
   voiceActivity: (videoPath) => invoke('dsw:voiceActivity', videoPath),
   adjustWindowWidth: (delta) => invoke('dsw:adjustWindowWidth', delta),
+  appVersion: () => invoke('dsw:appVersion'),
+  openRepository: () => invoke('dsw:openRepository'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   platform: process.platform,
 });

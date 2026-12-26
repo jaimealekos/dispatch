@@ -1,11 +1,12 @@
-// Reproductor que preside la ventana: vídeo, barra de progreso con cortes,
-// controles y reproducción de un plano de principio a fin.
+// Reproductor que preside la ventana: vídeo, regla de tiempo con el cabezal (vive en la
+// mesa de montaje, encima de la tira de planos), controles y reproducción de un plano de principio a fin.
 // Sin referencias a `document` a nivel de módulo.
 
 import { el, icon, tooltip, createSwitch, spinner } from './ui-kit.js';
 import { probeVideo, VideoError, classifyMediaError } from './frames.js';
 import { formatTimecode, frameSeekTime } from '../core/timecode.js';
-import { soundbiteIndex, isShotComplete } from '../core/shot-model.js';
+import { rulerTicks } from '../core/ruler.js';
+import { soundbiteIndex } from '../core/shot-model.js';
 
 /** Número del plano que contiene `frame`; 0 si no hay planos. */
 export function shotAtFrame(shots, frame) {
@@ -44,10 +45,10 @@ export function stepFrame(frame, deltaFrames, totalFrames) {
 /**
  * Monta el reproductor en `root` y devuelve su API.
  * @param {HTMLElement} root
- * @param {{ onShotChange: (number: number) => void, onError: (error: Error) => void }} options
+ * @param {{ timelineRoot: HTMLElement, onShotChange: (number: number) => void, onError: (error: Error) => void }} options
  */
 export function mount(root, options) {
-  const { onShotChange, onError } = options;
+  const { timelineRoot, onShotChange, onError } = options;
 
   const state = {
     shots: [],
@@ -75,13 +76,10 @@ export function mount(root, options) {
     'aria-valuenow': '0',
     'aria-valuetext': '00:00:00:00, shot 0',
   });
-  const track = el('div', { class: 'player__track' });
-  const shotRange = el('div', { class: 'player__shot-range' });
-  const cuts = el('div', { class: 'player__cuts' });
-  const done = el('div', { class: 'player__done', 'aria-hidden': 'true' });
+  const ruler = el('div', { class: 'player__ruler', 'aria-hidden': 'true' });
   const playhead = el('div', { class: 'player__playhead' });
   const hoverTime = el('div', { class: 'player__hover-time', hidden: true });
-  timeline.append(track, shotRange, cuts, done, playhead, hoverTime);
+  timeline.append(ruler, playhead, hoverTime);
 
   const prevBtn = el('button', { type: 'button', class: 'icon-button player__prev', 'aria-label': 'Previous shot' });
   prevBtn.append(icon('shot-prev', 'player'));
@@ -127,9 +125,10 @@ export function mount(root, options) {
 
   const transport = el('div', { class: 'player__transport' }, prevBtn, playBtn, nextBtn);
   const bar = el('div', { class: 'player__bar' }, transport, timeEl, shotLabelEl, playerOptions);
-  const controls = el('div', { class: 'player__controls' }, timeline, bar);
+  const controls = el('div', { class: 'player__controls' }, bar);
   const player = el('section', { class: 'player', 'aria-label': 'Player' }, stage, controls);
   root.append(player);
+  timelineRoot.append(timeline);
 
   video.volume = 1;
 
@@ -164,14 +163,8 @@ export function mount(root, options) {
     const shot = findShot(state.currentShot);
     if (shot) {
       shotLabelEl.textContent = shotLabel(state.shots, state.currentShot);
-      const start = percentOf(shot.startFrame, state.totalFrames);
-      const end = percentOf(shot.endFrame, state.totalFrames);
-      shotRange.style.left = `${start}%`;
-      shotRange.style.width = `${Math.max(end - start, 0)}%`;
     } else {
       shotLabelEl.textContent = '';
-      shotRange.style.left = '0%';
-      shotRange.style.width = '0%';
     }
   }
 
@@ -269,29 +262,21 @@ export function mount(root, options) {
     updateCurrentShot(Math.round(time * state.fps));
   }
 
-  function renderCuts() {
-    cuts.replaceChildren();
-    for (const shot of state.shots) {
-      if (shot.startFrame <= 0) continue;
-      const left = percentOf(shot.startFrame, state.totalFrames);
-      const cut = el('span', { class: 'player__cut' });
-      cut.style.left = `${left}%`;
-      cuts.append(cut);
-    }
-  }
-
-  // Segunda línea bajo la pista: un tramo por plano con la anotación completa.
-  function renderDone() {
-    done.replaceChildren();
-    for (const shot of state.shots) {
-      if (!isShotComplete(shot)) continue;
-      const start = percentOf(shot.startFrame, state.totalFrames);
-      const end = percentOf(shot.endFrame, state.totalFrames);
-      const mark = el('span', { class: 'player__done-shot' });
-      mark.style.left = `${start}%`;
-      mark.style.width = `${Math.max(end - start, 0)}%`;
-      done.append(mark);
-    }
+  // Marcas de la regla. `spread` crece cuando la mesa es más ancha que su ventana.
+  function renderRuler() {
+    const seconds = state.fps > 0 ? state.totalFrames / state.fps : 0;
+    const visible = timelineRoot.closest?.('.bench__scroller')?.clientWidth ?? 0;
+    const spread = visible > 0 ? timelineRoot.clientWidth / visible : 1;
+    ruler.replaceChildren(
+      ...rulerTicks(seconds, spread).map((tick) => {
+        const mark = el('span', {
+          class: tick.label === null ? 'player__tick' : 'player__tick player__tick--major',
+          text: tick.label ?? '',
+        });
+        mark.style.left = `${percentOf(tick.seconds, seconds)}%`;
+        return mark;
+      }),
+    );
   }
 
   function showLoadingOverlay() {
@@ -314,8 +299,7 @@ export function mount(root, options) {
     const seconds = fps > 0 ? totalFrames / fps : 0;
     timeline.setAttribute('aria-valuemax', String(seconds));
     durationEl.textContent = ` / ${formatTimecode(seconds, fps || 1)}`;
-    renderCuts();
-    renderDone();
+    renderRuler();
     if (state.shots.length === 0) {
       state.currentShot = 0;
     } else {
@@ -323,12 +307,6 @@ export function mount(root, options) {
     }
     refreshShotUI();
     updateTime();
-  }
-
-  // Repinta solo la línea de completos: no toca plano actual, playhead ni reproducción.
-  function refreshCompletions(shots) {
-    state.shots = shots;
-    renderDone();
   }
 
   function selectShot(number, o = {}) {
@@ -403,6 +381,8 @@ export function mount(root, options) {
     video.removeAttribute('src');
     video.load();
     root.replaceChildren();
+    resize?.disconnect();
+    timeline.remove();
   }
 
   // --- eventos -------------------------------------------------------------
@@ -442,6 +422,9 @@ export function mount(root, options) {
     updateVolumeUI();
   });
 
+  // Mientras se arrastra el cabezal la mesa no debe moverse bajo el puntero.
+  let scrubbing = false;
+
   function frameFromEvent(event) {
     const rect = timeline.getBoundingClientRect();
     const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
@@ -462,13 +445,17 @@ export function mount(root, options) {
     const rect = timeline.getBoundingClientRect();
     const frame = frameFromEvent(event);
     hoverTime.textContent = formatTimecode(frame / state.fps, state.fps);
-    hoverTime.style.left = `${event.clientX - rect.left}px`;
     hoverTime.hidden = false;
+    // Centrado en el puntero sin salirse de la regla: por la derecha ensancharía la mesa.
+    const half = hoverTime.offsetWidth / 2;
+    const left = Math.max(Math.min(event.clientX - rect.left, rect.width - half), half);
+    hoverTime.style.left = `${left}px`;
   }
 
   timeline.addEventListener('pointerdown', (event) => {
     if (state.totalFrames <= 0) return;
     timeline.setPointerCapture(event.pointerId);
+    scrubbing = true;
     seekToPointer(event);
   });
   timeline.addEventListener('pointermove', (event) => {
@@ -484,6 +471,7 @@ export function mount(root, options) {
     if (hadCapture) timeline.releasePointerCapture(event.pointerId);
     if (!hadCapture || state.totalFrames <= 0) return;
     seekToPointer(event);
+    scrubbing = false;
     resumeAfterSeek();
   }
   timeline.addEventListener('pointerup', endPointerGesture);
@@ -554,6 +542,10 @@ export function mount(root, options) {
     if (reproduces && frame < state.totalFrames - 1) resumeAfterSeek();
   });
 
+  // La mesa puede montarse oculta o cambiar de ancho: los rótulos se vuelven a repartir.
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(renderRuler) : null;
+  resize?.observe(timelineRoot);
+
   updatePlayUI();
   updateVolumeUI();
   showLoadingOverlay();
@@ -561,13 +553,13 @@ export function mount(root, options) {
   return {
     load,
     setShots,
-    refreshCompletions,
     selectShot,
     togglePlay,
     replayShot,
     stepShot,
     getCurrentShot: () => state.currentShot,
     isPlaying: () => state.playing,
+    isScrubbing: () => scrubbing,
     destroy,
   };
 }

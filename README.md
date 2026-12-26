@@ -1,11 +1,13 @@
-# Dopesheet Writer
+# Dispatch
 
-[![Version](https://img.shields.io/github/v/release/jaimealekos/dopesheetwriter)](CHANGELOG.md)
+[![Version](https://img.shields.io/github/v/release/jaimealekos/dispatch)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey)
 ![Electron](https://img.shields.io/badge/Electron-44-47848f)
 
 Desktop app that writes the agency shotlist (dopesheet) of an edited video report from the video and its Premiere / Final Cut XML.
+
+**[Download for Windows](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open `Dispatch.exe`. Transcription included, nothing to install.
 
 ![Workspace](docs/screenshots/02-workspace.png)
 
@@ -30,36 +32,7 @@ Desktop app that writes the agency shotlist (dopesheet) of an edited video repor
 ## Requirements
 
 - Windows 11 (main target) or macOS (untested). Transcription is Windows only.
-- Node.js 24 to run from source.
 - An H.264 MP4 export of the edit. ProRes, DNxHD and other codecs Chromium can't decode are not supported.
-
-## Install and run
-
-```bash
-git clone https://github.com/jaimealekos/dopesheetwriter.git
-cd dopesheetwriter
-npm install
-npm start
-```
-
-Package for Windows (`dist/DopesheetWriter-win32-x64`):
-
-```bash
-npm run package:win
-```
-
-### Transcription (optional)
-
-Place these files in `vendor/transcriber/` before packaging:
-
-| File | Source |
-|---|---|
-| `ffmpeg.exe` | [FFmpeg](https://ffmpeg.org/download.html) |
-| `whisper/whisper-cli.exe` (+ DLLs) | [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) |
-| `models/ggml-large-v3-q8_0.bin` | [whisper.cpp models](https://huggingface.co/ggerganov/whisper.cpp) |
-| `models/ggml-silero-v6.2.0.bin` | [Silero VAD for whisper.cpp](https://huggingface.co/ggml-org/whisper-vad) |
-
-Without them the app works; the Transcribe button stays disabled.
 
 ## Usage
 
@@ -71,18 +44,6 @@ Without them the app works; the Transcribe button stays disabled.
 ## Privacy
 
 Video and audio never leave your computer. **Translate** sends the soundbite text to `translate.googleapis.com` (fallback: `api.mymemory.translated.net`). Nothing else goes online.
-
-## Development
-
-```bash
-npm test
-```
-
-Plain JavaScript, no build step. Design and module contracts in [`docs/`](docs/ARQUITECTURA.md) (Spanish).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md).
 
 ## License
 

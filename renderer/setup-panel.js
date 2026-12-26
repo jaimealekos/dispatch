@@ -282,9 +282,8 @@ function todayHeader() {
 // `root` es la `section.header-fields` ya existente en index.html.
 export function mountHeaderFields(root, o) {
   root.replaceChildren();
-  root.setAttribute('aria-labelledby', 'header-fields-title');
+  root.setAttribute('aria-label', 'Report header');
 
-  const title = el('h2', { class: 'header-fields__title', id: 'header-fields-title', text: 'HEADER' });
   const row = el('div', { class: 'header-fields__row' });
 
   const location = createField({
@@ -310,10 +309,19 @@ export function mountHeaderFields(root, o) {
     placeholder: 'e.g. AFPTV',
     onInput: emit,
   });
-  source.setHelp('Remembered for next time.');
+  tooltip(source.control, 'Remembered for next time');
 
-  row.append(location.root, date.root);
-  root.append(title, row, source.root);
+  // Duración de las imágenes: la calcula la app, no se edita.
+  const imagesValue = el('output', { class: 'header-fields__images-value' });
+  const images = el(
+    'div',
+    { class: 'field header-fields__images' },
+    el('div', { class: 'field__label-row' }, el('span', { class: 'field__label', text: 'Images' })),
+    imagesValue,
+  );
+
+  row.append(location.root, date.root, source.root, images);
+  root.append(row);
 
   const fields = { location, date, source };
 
@@ -333,6 +341,9 @@ export function mountHeaderFields(root, o) {
     setHeader(header) {
       for (const key of ['location', 'date', 'source']) fields[key].setValue(header[key] ?? '');
     },
+    setImages(text) {
+      imagesValue.textContent = text;
+    },
     showErrors(errors) {
       const list = errors || {};
       for (const key of ['location', 'date', 'source']) fields[key].setError(list[key] ?? null);
@@ -347,7 +358,7 @@ export function mountHeaderFields(root, o) {
     },
     destroy() {
       root.replaceChildren();
-      root.removeAttribute('aria-labelledby');
+      root.removeAttribute('aria-label');
     },
   };
 }

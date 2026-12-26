@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [2.0.0] - 2026-12-26
+
+### Changed
+- Dopesheet Writer is now **Dispatch**, with a new icon. Settings and drafts are kept.
+- New interface: paper and vermilion palette (single theme, the dark one is gone), Geist typeface, square edges.
+- The timeline spans the whole window: time ruler, shots drawn to scale and a text lane that fills up as you write. With many cuts it scrolls sideways.
+- Shot size and camera movement are one-click buttons; clicking the chosen movement again clears it.
+- The wordmark comes alive on hover and opens an About window.
+- The description box is shorter and the shotlist lines around the current shot are always visible below it, next to the report header and the length of the images.
+
 ## [1.1.1] - 2026-12-12
 
 ### Added
@@ -32,6 +42,7 @@ First public release.
 - Translation Spanish ⇄ English; Translate all.
 - Live preview, autosaved drafts, agency `.txt` output.
 
-[1.1.1]: https://github.com/jaimealekos/dopesheetwriter/releases/tag/v1.1.1
-[1.1.0]: https://github.com/jaimealekos/dopesheetwriter/releases/tag/v1.1.0
-[1.0.0]: https://github.com/jaimealekos/dopesheetwriter/releases/tag/v1.0.0
+[2.0.0]: https://github.com/jaimealekos/dispatch/releases/tag/v2.0.0
+[1.1.1]: https://github.com/jaimealekos/dispatch/releases/tag/v1.1.1
+[1.1.0]: https://github.com/jaimealekos/dispatch/releases/tag/v1.1.0
+[1.0.0]: https://github.com/jaimealekos/dispatch/releases/tag/v1.0.0

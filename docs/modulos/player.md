@@ -80,3 +80,7 @@ Construye en `root` la estructura de 6.5 con las clases del diseño (`player__st
 - Cancelar el gesto de la barra (`pointercancel`) se trata como soltar (`pointerup`): reanuda.
 - Si el salto de teclado deja el último fotograma (`totalFrames - 1`) no se reanuda: reproducir ahí pararía de inmediato.
 - La barra no es seleccionable y cancela `dragstart`: el gesto no se convierte en un arrastre nativo que abriría la capa de soltar ficheros ni perdería el `pointerup`.
+
+## Cambios con Dispatch (diseño, sección 18)
+
+La barra de progreso es ahora la regla de la mesa: `mount(root, { timelineRoot, … })` la monta en `timelineRoot`. Marcas de `core/ruler.js`. `refreshCompletions` y las marcas de corte y de completos desaparecen: las sustituye la tira.

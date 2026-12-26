@@ -42,7 +42,7 @@ export function createLoadFlow(ctx) {
     state.shots = [];
     state.selected = 0;
     state.showErrors = false;
-    filmstrip.setShots([], 25);
+    filmstrip.setShots([], 25, 0);
     player.setShots([], 0, 0);
     ctx.leaveWorkspace();
   }
@@ -92,7 +92,7 @@ export function createLoadFlow(ctx) {
     state.shots = [];
     state.selected = 0;
     state.showErrors = false;
-    filmstrip.setShots([], 25);
+    filmstrip.setShots([], 25, 0);
     ctx.leaveWorkspace();
     home.setState('xml', { status: 'loading' });
 
@@ -179,7 +179,7 @@ export function createLoadFlow(ctx) {
 
       player.setShots(state.shots, parsed.fps, parsed.totalFrames);
       if (state.shots.length > 0) player.selectShot(state.selected);
-      filmstrip.setShots(state.shots, parsed.fps);
+      filmstrip.setShots(state.shots, parsed.fps, parsed.totalFrames);
       ctx.enterWorkspace();
       ctx.refreshAll();
       ctx.announceShot(state.selected);

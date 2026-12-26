@@ -76,3 +76,7 @@ export function mountTranslateAll(buttonsEl: HTMLElement /* mountProgress(...).b
 }
 ```
 Inserta como primer hijo de `buttonsEl` (antes del conmutador Preview) `button.button.button--secondary.translate-all`: icono `translate` 16 px + etiqueta «Translate all», alto 32 px, mismos estados que `translate-button` (13.3.1). `update`: `pending > 0` y no `busy` → habilitado, tooltip `Translate <pending> soundbite(s) without translation (online service)` (singular con 1: `soundbite`); `pending === 0` → `is-disabled` (sigue enfocable, un clic no hace nada), tooltip `No soundbites to translate`; `busy` → `is-loading` (spinner, ancho fijo, no reacciona), tooltip `Translating…`. El botón solo se muestra si hay al menos un plano de entrevista (`app` llama a `root.hidden`-equivalente con el atributo `hidden` del botón: añade `setVisible(visible: boolean)` a lo devuelto).
+
+## Cambios con Dispatch (diseño, sección 18)
+
+`mountProgress(root, { progressRoot, onGenerate })`: el contador va a `progressRoot` (mesa) y Generate a `root`. Exporta `soundbitesLabel(shots)`.

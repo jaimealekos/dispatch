@@ -48,6 +48,14 @@ const INVALID_AGE_MESSAGE = 'Age must be digits only, e.g. 34.';
 // Orden del datalist de Language (16.1): inglés primero y el resto como LANGUAGE_NAMES.
 const LANGUAGE_ORDER = ['en', ...Object.keys(LANGUAGE_NAMES).filter((code) => code !== 'en')];
 
+// Flecha de cada movimiento de cámara.
+const MOVEMENT_ICONS = {
+  'Pan left': 'arrow-left',
+  'Pan right': 'arrow-right',
+  'Tilt up': 'arrow-up',
+  'Tilt down': 'arrow-down',
+};
+
 // Primer campo del grupo que recibe el foco: el de arriba del grupo visible.
 const GROUP_FIRST_KEY = { image: 'size', soundbite: 'name' };
 
@@ -176,10 +184,8 @@ export function mount(root, o) {
   // Cabecera.
   const title = el('h2', { class: 'shot-editor__title', id: 'shot-editor-title' });
   const soundbiteLabel = el('span', { class: 'shot-editor__soundbite' });
-  const heading = el('div', { class: 'shot-editor__heading' }, title, soundbiteLabel);
   const timing = el('p', { class: 'shot-editor__timing' });
   const missingLine = el('p', { class: 'shot-editor__missing' });
-  const header = el('header', { class: 'shot-editor__header' }, heading, timing, missingLine);
 
   // Conmutador de entrevista.
   const interviewSwitch = createSwitch({
@@ -187,36 +193,30 @@ export function mount(root, o) {
     label: 'Interview (soundbite)',
     onChange: (checked) => o.onInterview(state.number, checked),
   });
-  const interviewHelpText = el('p', { class: 'field__help' });
-  const interviewField = el(
-    'div',
-    { class: 'field field--switch shot-editor__interview' },
+  interviewSwitch.root.classList.add('shot-editor__interview');
+  tooltip(interviewSwitch.root, () => (state.shot ? interviewHelp(state.shots, state.number) : ''));
+  const header = el(
+    'header',
+    { class: 'shot-editor__header' },
+    title,
+    el('div', { class: 'shot-editor__meta' }, soundbiteLabel, timing, missingLine),
     interviewSwitch.root,
-    interviewHelpText,
   );
 
   // Grupo de imagen.
-  const sizeField = createField({
-    kind: 'select',
+  const sizeField = createSegmented({
     id: 'shot-editor-size',
     label: 'Shot size',
-    required: true,
-    options: [
-      { value: '', label: 'Select shot size' },
-      ...SHOT_SIZES.map((value) => ({ value, label: value })),
-    ],
-    onInput: (value) => o.onPatch(state.number, { size: value }),
+    options: SHOT_SIZES,
+    onChange: (value) => o.onPatch(state.number, { size: value }),
   });
-  const movementField = createField({
-    kind: 'select',
+  const movementField = createSegmented({
     id: 'shot-editor-movement',
     label: 'Camera movement',
     optional: true,
-    options: [
-      { value: '', label: 'None' },
-      ...MOVEMENTS.map((value) => ({ value, label: value })),
-    ],
-    onInput: (value) => o.onPatch(state.number, { movement: value }),
+    options: MOVEMENTS,
+    icons: MOVEMENT_ICONS,
+    onChange: (value) => o.onPatch(state.number, { movement: value }),
   });
   const descriptionField = createField({
     kind: 'textarea',
@@ -230,8 +230,7 @@ export function mount(root, o) {
     'fieldset',
     { class: 'shot-editor__image' },
     el('legend', { class: 'visually-hidden', text: 'Image' }),
-    sizeField.root,
-    movementField.root,
+    el('div', { class: 'shot-editor__picks' }, sizeField.root, movementField.root),
     descriptionField.root,
   );
 
@@ -374,7 +373,7 @@ export function mount(root, o) {
     quotesRow,
   );
 
-  const body = el('div', { class: 'shot-editor__body' }, interviewField, imageGroup, soundbiteGroup);
+  const body = el('div', { class: 'shot-editor__body' }, imageGroup, soundbiteGroup);
 
   // Pie de acciones.
   const copyButton = button({
@@ -388,7 +387,7 @@ export function mount(root, o) {
     },
   });
   const nextButton = button({
-    variant: 'primary',
+    variant: 'secondary',
     label: 'Next pending',
     icon: 'next-pending',
     kbd: 'Ctrl+Enter',
@@ -563,10 +562,7 @@ export function mount(root, o) {
     if (!document.activeElement) return null;
     if (document.activeElement === interviewSwitch.input) return 'interview';
     for (const [key, entry] of Object.entries(fields)) {
-      const control = controlElement(entry.controller);
-      if (control && (control === document.activeElement || control.contains(document.activeElement))) {
-        return key;
-      }
+      if (entry.controller.root.contains(document.activeElement)) return key;
     }
     return null;
   }
@@ -602,7 +598,7 @@ export function mount(root, o) {
     if (shot.interview) {
       const frames = shot.endFrame - shot.startFrame;
       soundbiteLabel.textContent =
-        `SOUNDBITE ${soundbiteIndex(state.shots, shot.number)} · ${formatSoundbiteSeconds(frames, state.fps)}`;
+        `Soundbite ${soundbiteIndex(state.shots, shot.number)} · ${formatSoundbiteSeconds(frames, state.fps)}`;
     }
     const startSeconds = framesToSeconds(shot.startFrame, state.fps);
     const endSeconds = framesToSeconds(shot.endFrame, state.fps);
@@ -612,9 +608,7 @@ export function mount(root, o) {
     missingLine.hidden = missing === '';
     missingLine.textContent = missing;
 
-    // Conmutador y su ayuda.
     interviewSwitch.setChecked(shot.interview);
-    interviewHelpText.textContent = interviewHelp(state.shots, shot.number);
 
     // Valores (solo cuando difieren, para no perder el cursor).
     syncValue(sizeField, shot.size);

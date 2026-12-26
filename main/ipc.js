@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-import { VIDEO_EXTENSIONS, XML_EXTENSIONS } from '../core/config.js';
+import { REPOSITORY_URL, VIDEO_EXTENSIONS, XML_EXTENSIONS } from '../core/config.js';
 
 // Extensiones sin el punto, como las espera el diálogo de apertura.
 function withoutDot(extensions) {
@@ -26,6 +26,7 @@ export function registerIpc(deps) {
     transcriberStatus,
     voiceDetector,
     adjustWindowWidth,
+    appVersion,
   } = deps;
 
   function handle(channel, run) {
@@ -74,6 +75,9 @@ export function registerIpc(deps) {
   handle('dsw:showInFolder', (target) => {
     shell.showItemInFolder(target);
   });
+  handle('dsw:appVersion', () => appVersion);
+  // Sin parámetro: el renderer no puede pedir que se abra otra dirección.
+  handle('dsw:openRepository', () => shell.openExternal(REPOSITORY_URL));
   handle('dsw:fileExists', async (target) => {
     try {
       await fs.access(target);

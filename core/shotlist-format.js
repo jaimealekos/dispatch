@@ -90,6 +90,14 @@ export function validateHeader(header) {
   return problems;
 }
 
+/** Duración de las imágenes (planos que no son entrevista), como sale en la línea IMAGES. */
+export function imagesDuration(shots, fps) {
+  const frames = shots
+    .filter((shot) => !shot.interview)
+    .reduce((sum, shot) => sum + (shot.endFrame - shot.startFrame), 0);
+  return formatDuration(framesToSeconds(frames, fps));
+}
+
 /**
  * Construye el texto completo del shotlist.
  * @param {{ header: object, shots: object[], fps: number }} input
@@ -117,19 +125,13 @@ export function buildShotlist(input, options = {}) {
   const normals = shots.filter((shot) => !shot.interview);
   const interviews = shots.filter((shot) => shot.interview);
 
-  const totalFrames = normals.reduce(
-    (sum, shot) => sum + (shot.endFrame - shot.startFrame),
-    0,
-  );
-  const images = formatDuration(framesToSeconds(totalFrames, fps));
-
   const lines = [
     'SHOTLIST',
     location,
     date,
     `SOURCE: ${source}`,
     '',
-    `IMAGES (${images})`,
+    `IMAGES (${imagesDuration(shots, fps)})`,
   ];
 
   // La línea vacía tras IMAGES solo existe si hay planos que mostrar.

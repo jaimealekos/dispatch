@@ -8,6 +8,6 @@
 
 ## Reporting
 
-Don't open a public issue. Use [private vulnerability reporting](https://github.com/jaimealekos/dopesheetwriter/security/advisories/new).
+Don't open a public issue. Use [private vulnerability reporting](https://github.com/jaimealekos/dispatch/security/advisories/new).
 
 Expect a reply within a week.

@@ -1,14 +1,16 @@
-# Despliegue de Dopesheet Writer: pruebas, empaquetado para Windows y copia
+# Despliegue de Dispatch: pruebas, empaquetado para Windows y copia
 # espejo de la carpeta empaquetada al destino. Cierra antes la app si corre.
 # El empaquetado se hace en una copia local (-Compilacion) porque Windows no carga
 # los binarios nativos de las herramientas desde una unidad de red.
 #
-# Uso:  powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 [-Destino <ruta>] [-Compilacion <ruta>]
+# Uso:  powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 [-Destino <ruta>] [-Compilacion <ruta>] [-Zip <fichero.zip>]
+# Con -Zip deja ademas el paquete listo para descargar en ese fichero.
 
 [CmdletBinding()]
 param(
     [string]$Destino = (Join-Path $env:LOCALAPPDATA 'dopesheetwriter'),
-    [string]$Compilacion = (Join-Path $env:TEMP 'dsw-build')
+    [string]$Compilacion = (Join-Path $env:TEMP 'dsw-build'),
+    [string]$Zip = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,15 +57,17 @@ try {
         throw "El empaquetado ha fallado (codigo $LASTEXITCODE)."
     }
 
-    $origen = Join-Path $Compilacion 'dist\DopesheetWriter-win32-x64'
+    $origen = Join-Path $Compilacion 'dist\Dispatch-win32-x64'
     if (-not (Test-Path -LiteralPath $origen)) {
         throw "No existe la carpeta empaquetada: $origen"
     }
 
-    Write-Host 'Cerrando DopesheetWriter.exe si esta en marcha...'
-    Get-Process -Name 'DopesheetWriter' -ErrorAction SilentlyContinue |
+    # DopesheetWriter es el nombre del ejecutable hasta la 1.1.1.
+    $procesos = 'Dispatch', 'DopesheetWriter'
+    Write-Host 'Cerrando la aplicacion si esta en marcha...'
+    Get-Process -Name $procesos -ErrorAction SilentlyContinue |
         Stop-Process -Force -ErrorAction SilentlyContinue
-    Get-Process -Name 'DopesheetWriter' -ErrorAction SilentlyContinue |
+    Get-Process -Name $procesos -ErrorAction SilentlyContinue |
         Wait-Process -Timeout 10
 
     Write-Host "Copiando a $Destino ..."
@@ -76,6 +80,18 @@ try {
     $LASTEXITCODE = 0
 
     Write-Host "Despliegue completado en $Destino."
+
+    if ($Zip -ne '') {
+        $zipCompleto = [System.IO.Path]::GetFullPath((Join-Path $raiz $Zip))
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $zipCompleto) | Out-Null
+        Write-Host "Comprimiendo en $zipCompleto ..."
+        # tar.exe de Windows: crea zip64, sin el limite de 2 GB de Compress-Archive.
+        # Compresion minima: casi todo el peso es el modelo, que apenas se reduce.
+        & "$env:SystemRoot\System32\tar.exe" -a -c --options zip:compression-level=1 -f $zipCompleto -C (Split-Path -Parent $origen) (Split-Path -Leaf $origen)
+        if ($LASTEXITCODE -ne 0) {
+            throw "La compresion ha fallado (codigo $LASTEXITCODE)."
+        }
+    }
 }
 finally {
     Pop-Location

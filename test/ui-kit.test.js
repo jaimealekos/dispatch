@@ -28,11 +28,15 @@ const EXPECTED_ICONS = [
   'panel-right',
   'translate',
   'transcribe',
+  'arrow-left',
+  'arrow-right',
+  'arrow-up',
+  'arrow-down',
 ];
 
-test('ICON_NAMES contiene los 22 iconos, sin duplicados', () => {
-  assert.equal(ICON_NAMES.length, 22);
-  assert.equal(new Set(ICON_NAMES).size, 22);
+test('ICON_NAMES contiene los 26 iconos, sin duplicados', () => {
+  assert.equal(ICON_NAMES.length, 26);
+  assert.equal(new Set(ICON_NAMES).size, 26);
   for (const name of EXPECTED_ICONS) assert.ok(ICON_NAMES.includes(name), `falta ${name}`);
 });
 

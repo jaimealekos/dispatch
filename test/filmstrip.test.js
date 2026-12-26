@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createShots, setInterview, updateShot } from '../core/shot-model.js';
-import { cardAriaLabel, nextIndexForKey, mount as mountFilmstrip } from '../renderer/filmstrip.js';
+import { cardAriaLabel, nextIndexForKey, speakerLabel, textLines, mount as mountFilmstrip } from '../renderer/filmstrip.js';
 
 // Plano mínimo con los campos que usa cardAriaLabel.
 function makeShot(overrides = {}) {
@@ -55,6 +55,7 @@ class Node {
     this._listeners = new Map();
     this.hidden = false;
     this.value = '';
+    this.style = {};
     const classes = this._classes;
     this.classList = {
       add: (name) => classes.add(name),
@@ -184,6 +185,7 @@ test('setProcessing pone y quita is-processing y el sufijo del aria-label', () =
       { startFrame: 300, endFrame: 350 },
     ]),
     25,
+    350,
   );
 
   const cards = collectByClass(root, 'shot-card');
@@ -220,7 +222,7 @@ test('una entrevista sin Original lleva is-untranscribed y el sufijo del aria-la
   globalThis.document = fakeDocument();
   const root = new Node('div');
   const filmstrip = mountFilmstrip(root, { onSelect: () => {} });
-  filmstrip.setShots(untranscribedShots(), 25);
+  filmstrip.setShots(untranscribedShots(), 25, 400);
 
   const cards = collectByClass(root, 'shot-card');
   assert.equal(cards[2].classList.contains('is-untranscribed'), true);
@@ -236,7 +238,7 @@ test('con Original, en proceso o en espera desaparece is-untranscribed', () => {
   const root = new Node('div');
   const filmstrip = mountFilmstrip(root, { onSelect: () => {} });
   let shots = untranscribedShots();
-  filmstrip.setShots(shots, 25);
+  filmstrip.setShots(shots, 25, 400);
   const card = collectByClass(root, 'shot-card')[2];
 
   filmstrip.setProcessing(3, 'transcribing');
@@ -262,7 +264,7 @@ test('las miniaturas cargadas se leen y se anuncian a quien se suscribe', () => 
   globalThis.document = fakeDocument();
   const root = new Node('div');
   const filmstrip = mountFilmstrip(root, { onSelect: () => {} });
-  filmstrip.setShots(untranscribedShots(), 25);
+  filmstrip.setShots(untranscribedShots(), 25, 400);
 
   const seen = [];
   const unsubscribe = filmstrip.thumbnails.subscribe((number, url) => seen.push([number, url]));
@@ -276,4 +278,45 @@ test('las miniaturas cargadas se leen y se anuncian a quien se suscribe', () => 
   filmstrip.setThumbnail(2, 'data:image/png;base64,BBB');
   assert.deepEqual(seen, [[1, 'data:image/png;base64,AAA']]);
   assert.equal(filmstrip.thumbnails.get(2), 'data:image/png;base64,BBB');
+});
+
+// --- Escala de tiempo y pista de texto (18.4) -----------------------------
+
+test('cada plano ocupa su sitio y su ancho en el tiempo', () => {
+  globalThis.document = fakeDocument();
+  const root = new Node('div');
+  const filmstrip = mountFilmstrip(root, { onSelect: () => {} });
+  filmstrip.setShots(untranscribedShots(), 25, 800);
+
+  const card = collectByClass(root, 'shot-card')[2];
+  assert.equal(card.style.left, '25%');
+  assert.equal(card.style.width, '12.5%');
+});
+
+test('textLines crece con lo escrito, con tope, y es 0 sin texto', () => {
+  assert.equal(textLines(makeShot({ description: '  ' })), 0);
+  assert.equal(textLines(makeShot({ description: 'Police' })), 1);
+  assert.equal(textLines(makeShot({ description: 'x'.repeat(500) })), 5);
+  const soundbite = { name: 'Ana', profession: '', translation: '', original: 'x'.repeat(20) };
+  assert.equal(textLines(makeShot({ interview: true, soundbite })), 2);
+});
+
+test('speakerLabel une nombre y profesión, y calla en los planos de imagen', () => {
+  const soundbite = { name: 'Ana', profession: 'Farmer' };
+  assert.equal(speakerLabel(makeShot({ interview: true, soundbite })), 'Ana, Farmer');
+  assert.equal(speakerLabel(makeShot({ interview: true, soundbite: { name: 'Ana' } })), 'Ana');
+  assert.equal(speakerLabel(makeShot({ soundbite })), '');
+});
+
+test('la pista de texto se llena al anotar', () => {
+  globalThis.document = fakeDocument();
+  const root = new Node('div');
+  const filmstrip = mountFilmstrip(root, { onSelect: () => {} });
+  const shots = untranscribedShots();
+  filmstrip.setShots(shots, 25, 400);
+  const card = collectByClass(root, 'shot-card')[0];
+  assert.equal(collectByClass(card, 'shot-card__line').length, 0);
+
+  filmstrip.refreshStatus(updateShot(shots, 1, { description: 'Police officers block the street' }));
+  assert.equal(collectByClass(card, 'shot-card__line').length, 2);
 });

@@ -103,3 +103,9 @@ Pruebas de `registerIpc` con `ipcMain` falso que guarda los manejadores en un `M
 
 ## Comando de pruebas
 `node --test test/ipc.test.js`
+
+## Cambios con Dispatch (diseño, sección 18)
+
+La carpeta de datos se fija a `USER_DATA_DIR` (nombre antiguo de la app) antes del bloqueo de instancia única. Color de fondo e icono de ventana nuevos.
+
+Canales nuevos: `dsw:appVersion` (versión del paquete) y `dsw:openRepository` (abre `REPOSITORY_URL` en el navegador; no admite otra dirección).

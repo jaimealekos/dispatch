@@ -60,7 +60,7 @@ export function createTranscriber(o: {
 - `transcribe(videoPath, start, end)`:
   1. Validación: `videoPath` string no vacío; `start` y `end` números finitos, `0 <= start < end` → si no, `RangeError('Invalid cut range.')`. `end - start > TRANSCRIBE_MAX_SECONDS` → `Error('The cut is too long to transcribe (max 10 minutes).')`.
   2. Una sola transcripción a la vez: si hay otra en curso → `Error('Another cut is being transcribed. Wait for it to finish.')`.
-  3. `transcriberStatus(paths)`; con faltas → `Error('Transcription is not installed: missing <rutas separadas por ", ">. Reinstall Dopesheet Writer.')`.
+  3. `transcriberStatus(paths)`; con faltas → `Error('Transcription is not installed: missing <rutas separadas por ", ">. Reinstall Dispatch.')`.
   4. Crea un directorio temporal (`fs.mkdtemp(path.join(tmpRoot ?? os.tmpdir(), 'dsw-transcribe-'))`), ejecuta ffmpeg y luego whisper con `runProcess(cmd, args, { timeoutMs: TRANSCRIBE_TIMEOUT_MS })`, lee `<outBase>.json` (UTF-8) y lo analiza. Siempre borra el directorio temporal (`fs.rm(..., { recursive: true, force: true })`) en `finally`.
   5. ffmpeg con código ≠ 0: si su stderr contiene `matches no streams` → `Error('This video has no audio track to transcribe.')`; si no → `Error('Could not extract the audio of this cut (ffmpeg: <última línea no vacía de stderr>).')`. whisper con código ≠ 0 → `Error('The transcriber failed (<última línea no vacía de stderr>).')`. Tiempo agotado (`runProcess` rechaza con `error.code === 'ETIMEDOUT'` o `error.killed`) → `Error('Transcription took too long and was stopped.')`.
   6. Texto vacío → `Error('No speech found in this cut.')`.

@@ -106,6 +106,22 @@ const ICON_SHAPES = {
     ['path', { d: 'M14 12h6' }],
     ['path', { d: 'M14 16h4' }],
   ],
+  'arrow-left': [
+    ['path', { d: 'M20 12H4' }],
+    ['path', { d: 'M10 6l-6 6 6 6' }],
+  ],
+  'arrow-right': [
+    ['path', { d: 'M4 12h16' }],
+    ['path', { d: 'M14 6l6 6-6 6' }],
+  ],
+  'arrow-up': [
+    ['path', { d: 'M12 20V4' }],
+    ['path', { d: 'M6 10l6-6 6 6' }],
+  ],
+  'arrow-down': [
+    ['path', { d: 'M12 4v16' }],
+    ['path', { d: 'M6 14l6 6 6-6' }],
+  ],
   spinner: [['circle', { cx: '12', cy: '12', r: '9', 'stroke-dasharray': '42 15' }]],
 };
 
@@ -340,7 +356,9 @@ export function tooltip(target, content, o = {}) {
   const getContent = typeof content === 'function' ? content : () => content;
   const kbd = o.kbd ?? null;
 
-  target.setAttribute('aria-describedby', tooltipEl.id || 'ui-kit-tooltip');
+  // En una etiqueta, el foco y la descripción son del control que lleva dentro.
+  const focusable = target.tagName === 'LABEL' ? target.querySelector('input') : target;
+  focusable.setAttribute('aria-describedby', tooltipEl.id || 'ui-kit-tooltip');
 
   function activate() {
     activeTarget = target;
@@ -355,7 +373,7 @@ export function tooltip(target, content, o = {}) {
   });
   target.addEventListener('pointerleave', hideTooltip);
   target.addEventListener('focusin', () => {
-    if (!showsOnFocusVisible(target)) return;
+    if (!showsOnFocusVisible(focusable)) return;
     activate();
     showTooltip();
   });
@@ -530,19 +548,32 @@ export function createField(o) {
 export function createSegmented(o) {
   const labelId = `${o.id}-label`;
   const root = el('div', { class: 'field field--segmented' });
-  root.appendChild(el('span', { class: 'field__label', id: labelId, text: o.label }));
+  const labelRow = el(
+    'div',
+    { class: 'field__label-row' },
+    el('span', { class: 'field__label', id: labelId, text: o.label }),
+  );
+  if (o.optional) labelRow.appendChild(el('span', { class: 'field__optional', text: 'Optional' }));
+  root.appendChild(labelRow);
 
   const group = el('div', {
     class: 'segmented',
     role: 'radiogroup',
     'aria-labelledby': labelId,
-    'aria-required': 'true',
+    'aria-required': o.optional ? 'false' : 'true',
   });
   const entries = [];
 
   for (const value of o.options) {
     const input = el('input', { type: 'radio', name: o.id, value });
-    const option = el('label', { class: 'segmented__option' }, input, el('span', { text: value }));
+    const face = el('span', o.icons ? {} : { text: value });
+    if (o.icons) {
+      face.appendChild(icon(o.icons[value]));
+      input.setAttribute('aria-label', value);
+    }
+    const option = el('label', { class: 'segmented__option' }, input, face);
+    if (o.icons) tooltip(option, value);
+    if (o.optional) makeClearable(input, option);
     input.addEventListener('change', () => {
       if (!input.checked) return;
       syncChecked();
@@ -550,6 +581,26 @@ export function createSegmented(o) {
     });
     entries.push({ input, option });
     group.appendChild(option);
+  }
+
+  // Un campo opcional se vacía pulsando otra vez la opción marcada, o con Supr o Retroceso.
+  function makeClearable(input, option) {
+    const clear = () => {
+      input.checked = false;
+      syncChecked();
+      o.onChange?.('');
+    };
+    option.addEventListener('click', (event) => {
+      if (!option.classList.contains('is-checked')) return;
+      event.preventDefault();
+      // El navegador restaura `checked` al cancelar el clic: se vacía después.
+      setTimeout(clear, 0);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (!input.checked || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+      event.preventDefault();
+      clear();
+    });
   }
   root.appendChild(group);
 
@@ -582,12 +633,16 @@ export function createSegmented(o) {
         }
         errorEl.textContent = message;
         root.classList.add('is-error');
+        group.setAttribute('aria-invalid', 'true');
+        group.setAttribute('aria-describedby', errorEl.id);
       } else {
         if (errorEl) {
           errorEl.remove();
           errorEl = null;
         }
         root.classList.remove('is-error');
+        group.removeAttribute('aria-invalid');
+        group.removeAttribute('aria-describedby');
       }
     },
   };

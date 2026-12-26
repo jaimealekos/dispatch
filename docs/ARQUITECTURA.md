@@ -1,4 +1,4 @@
-# Arquitectura — Dopesheet Writer
+# Arquitectura — Dispatch
 
 ## Objetivo y alcance
 Hace: el periodista carga el vídeo de un reportaje de agencia y el XML de Final Cut/Premiere (xmeml v4) de su montaje; la app deduce los cortes de cada plano, extrae el primer fotograma de cada uno, deja reproducir cada plano, pide por plano el tipo (obligatorio), el movimiento de cámara (opcional) y una descripción (obligatoria), permite marcar los planos de entrevista (soundbites) con sus datos, y genera `<nombre del vídeo>.txt` (UTF-8 con BOM, saltos de línea LF) en la carpeta del vídeo con el formato SHOTLIST de agencia.
@@ -10,7 +10,7 @@ Plataformas: Windows 11 (objetivo) y macOS (mismo código, sin cambios de fuente
 - Electron 44.5.1 (proceso principal + renderer con `contextIsolation: true`, `sandbox: true`, preload `.cjs`). JavaScript ES modules (`"type": "module"`), sin framework ni paso de compilación en el renderer.
 - `fast-xml-parser` 5.11.2 (único paquete de producción; solo en `core/xml-shots.js`, que corre en el proceso principal).
 - Pruebas: `node --test` (runner integrado de Node 24), sin dependencias.
-- Empaquetado: `@electron/packager` 20.3.0 (devDependency). Sin instalador: la carpeta empaquetada se copia a `%LOCALAPPDATA%\dopesheetwriter` (despliegue).
+- Empaquetado: `@electron/packager` 20.3.0 (devDependency). Sin instalador: la carpeta empaquetada se copia a `%LOCALAPPDATA%\dopesheetwriter` (despliegue). `licenses/` acompaña al paquete como recurso; `deploy.ps1 -Zip <fichero>` deja además el zip de descarga.
 - Fotogramas y reproducción: elemento `<video>` de Chromium (H.264/AAC de los MP4 de agencia). Sin ffmpeg. Miniaturas con `<canvas>`.
 
 ## Reglas de dominio (fijadas con los ejemplos reales de AFP)
