@@ -14,7 +14,7 @@
 
 <p align="center"><strong><!-- SINOPSIS_PROGRAMA -->Express dopesheet writer for news agency video packages<!-- /SINOPSIS_PROGRAMA --></strong></p>
 
-<p align="center"><!-- DESARROLLO_PROGRAMA -->Writes the agency shotlist of an edited report from the video and its Premiere or Final Cut XML: one entry per cut, with shot size, camera movement and description. Detects the interviews, transcribes them on the computer and translates them.<!-- /DESARROLLO_PROGRAMA --></p>
+<p align="center"><!-- DESARROLLO_PROGRAMA -->Writes the agency shotlist of an edited report from the video and its Premiere<br>or Final Cut XML: one entry per cut, with shot size, camera movement and&nbsp;description.<br>Detects the interviews, transcribes them on the computer and&nbsp;translates&nbsp;them.<!-- /DESARROLLO_PROGRAMA --></p>
 
 **[Download for Windows or Mac](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open Dispatch. Transcription included, nothing to install.
 

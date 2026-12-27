@@ -6,13 +6,13 @@ import { DESARROLLO_PROGRAMA, SINOPSIS_PROGRAMA } from '../core/config.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-/** Texto entre las marcas `name` del README. */
+/** Texto entre las marcas `name` del README, sin los cortes de línea de la maquetación. */
 function readmeField(name) {
   const match = read('../README.md').match(
     new RegExp(`<!-- ${name} -->([\\s\\S]*?)<!-- /${name} -->`),
   );
   assert.ok(match, `Falta ${name} en el README`);
-  return match[1];
+  return match[1].replace(/<br>|&nbsp;/g, ' ');
 }
 
 test('la sinopsis y el desarrollo del README son los del código', () => {
