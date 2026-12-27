@@ -6,6 +6,9 @@ No hace: no edita ni exporta vídeo; no lee ficheros de texto ya escritos; la tr
 
 Plataformas: Windows 11 (objetivo) y macOS 14 con chip Apple (mismo código; se compila y comprueba en GitHub Actions, sin probar en un Mac real).
 
+## Carpetas
+La raíz del repositorio solo lleva `.github/`, `app/`, `docs/`, `LICENSE` y `README.md`, para que en GitHub el README quede cerca de la cabecera (manual `disegno`, capítulo 12). El programa entero está en `app/`: en este documento, en `DISENO-GRAFICO.md` y en `docs/modulos/`, las rutas `core/`, `main/`, `renderer/`, `test/`, `scripts/`, `licenses/`, `assets/`, `vendor/`, `dist/` y `package.json` cuentan desde `app/`. Los letreros del README están en `docs/assets/`.
+
 ## Stack
 - Electron 44.5.1 (proceso principal + renderer con `contextIsolation: true`, `sandbox: true`, preload `.cjs`). JavaScript ES modules (`"type": "module"`), sin framework ni paso de compilación en el renderer.
 - `fast-xml-parser` 5.11.2 (único paquete de producción; solo en `core/xml-shots.js`, que corre en el proceso principal).

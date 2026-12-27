@@ -1,16 +1,16 @@
 ﻿# Llena vendor\transcriber con las herramientas de transcripcion de Hispatrans
 # (ffmpeg, whisper.cpp y los modelos). Salta lo que ya existe con el mismo tamano.
 #
-# Uso:  powershell -ExecutionPolicy Bypass -File scripts\fetch-transcriber.ps1 [-Origen <ruta de hispatrans>]
+# Uso:  powershell -ExecutionPolicy Bypass -File app\scripts\fetch-transcriber.ps1 [-Origen <ruta de hispatrans>]
 
 [CmdletBinding()]
 param(
-    [string]$Origen = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'hispatrans')
+    [string]$Origen = (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'hispatrans')
 )
 
 $ErrorActionPreference = 'Stop'
 
-# Raiz del repositorio (la carpeta padre de scripts\) y carpeta de destino.
+# Carpeta del programa (app\, la padre de scripts\) y carpeta de destino.
 $raiz = Split-Path -Parent $PSScriptRoot
 $destino = Join-Path $raiz 'vendor\transcriber'
 

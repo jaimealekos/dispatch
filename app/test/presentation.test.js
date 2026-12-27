@@ -8,7 +8,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 /** Texto entre las marcas `name` del README. */
 function readmeField(name) {
-  const match = read('README.md').match(
+  const match = read('../README.md').match(
     new RegExp(`<!-- ${name} -->([\\s\\S]*?)<!-- /${name} -->`),
   );
   assert.ok(match, `Falta ${name} en el README`);
@@ -20,7 +20,7 @@ test('la sinopsis y el desarrollo del README son los del código', () => {
   assert.equal(readmeField('DESARROLLO_PROGRAMA'), DESARROLLO_PROGRAMA);
 });
 
-for (const path of ['assets/wordmark.svg', 'assets/wordmark-dark.svg']) {
+for (const path of ['../docs/assets/wordmark.svg', '../docs/assets/wordmark-dark.svg']) {
   test(`${path} se puede insertar en otra página: autónomo y con nombres propios`, () => {
     const svg = read(path);
     // Dos guiones seguidos en un comentario invalidan el XML y el navegador no pinta la imagen.

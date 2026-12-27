@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Empaqueta Dispatch.app para chip Apple y la comprime en dist/Dispatch-<versión>-mac-arm64.zip.
-# Uso, en un Mac y desde la raíz, con vendor/transcriber lleno: bash scripts/build-mac.sh
+# Uso, en un Mac y desde app/, con vendor/transcriber lleno: bash scripts/build-mac.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

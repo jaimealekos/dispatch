@@ -16,7 +16,7 @@ The downloads also include the components below. Each keeps its own license.
   (Contents/Resources/transcriber/ffmpeg). GNU LGPL version 2.1 or later:
   transcriber/licenses/ffmpeg-LICENSE.txt, in the same folder.
   Source code: https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
-  Build script: https://github.com/jaimealekos/dispatch/blob/main/scripts/fetch-transcriber-mac.sh
+  Build script: https://github.com/jaimealekos/dispatch/blob/main/app/scripts/fetch-transcriber-mac.sh
   You may replace ffmpeg with your own build.
 - whisper.cpp and ggml (MIT): whisper.cpp-MIT.txt.
 - Whisper large-v3 model by OpenAI, converted to ggml (MIT): openai-whisper-MIT.txt.

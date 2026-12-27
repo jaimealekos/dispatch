@@ -1,12 +1,12 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
-    <img alt="Dispatch" src="assets/wordmark.svg" width="520">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img alt="Dispatch" src="docs/assets/wordmark.svg" width="520">
   </picture>
 </h1>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/v/release/jaimealekos/dispatch"></a>
+  <a href="docs/CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/v/release/jaimealekos/dispatch"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-44-47848f">

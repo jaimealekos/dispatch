@@ -19,8 +19,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
-    "package:win": "electron-packager . Dispatch --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(docs|test|scripts|dist|vendor|licenses|[A-Z][A-Z_]*.md|LICENSE|.github)\"",
-    "package:mac": "electron-packager . Dispatch --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=com.jaimealekos.dispatch --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(docs|test|scripts|dist|vendor|licenses|[A-Z][A-Z_]*.md|LICENSE|.github)\""
+    "package:win": "electron-packager . Dispatch --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(test|scripts|dist|vendor|licenses|.gitignore)\"",
+    "package:mac": "electron-packager . Dispatch --platform=darwin --arch=arm64 --icon=assets/icon.icns --app-bundle-id=com.jaimealekos.dispatch --out=dist --overwrite --prune=true --extra-resource=vendor/transcriber --extra-resource=licenses --ignore=\"^/(test|scripts|dist|vendor|licenses|.gitignore)\""
   },
   "dependencies": {
     "fast-xml-parser": "5.11.2"

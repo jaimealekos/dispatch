@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [2.1.0] - 2026-12-27
 
+### Changed
+- Repository: the program now lives in `app/`.
+
 ### Added
 - Mac version for Apple silicon, with transcription included. Experimental and not signed by Apple.
 - On a Mac, `⌥+Space` plays and pauses while typing (`⌘+Space` opens Spotlight).

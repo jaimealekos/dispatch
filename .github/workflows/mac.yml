@@ -15,6 +15,9 @@ jobs:
   mac:
     runs-on: macos-15
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,7 +43,7 @@ jobs:
         if: always()
         with:
           name: screenshot
-          path: dist/mac.png
+          path: app/dist/mac.png
           if-no-files-found: ignore
       - name: Attach to the draft release
         if: github.ref_type == 'tag'

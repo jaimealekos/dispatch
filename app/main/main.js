@@ -40,7 +40,7 @@ const MIN_HEIGHT = 700;
 
 let mainWindow;
 
-// Carpeta de herramientas de transcripción: en recursos si está empaquetada; si no, vendor/ del repo.
+// Carpeta de herramientas de transcripción: en recursos si está empaquetada; si no, app/vendor/.
 function transcriberBaseDir() {
   return app.isPackaged
     ? path.join(process.resourcesPath, TRANSCRIBER_DIR_NAME)
