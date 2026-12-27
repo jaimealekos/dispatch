@@ -1,0 +1,55 @@
+# Compila y comprueba la versión de Mac. Con una etiqueta v*, además la deja en el
+# borrador de esa versión; se publica a mano.
+name: Mac build
+
+on:
+  push:
+    tags: ['v*']
+    branches: [mac-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Tests and transcription tools
+        run: |
+          npm test & tests=$!
+          bash scripts/fetch-transcriber-mac.sh
+          wait $tests
+      - run: bash scripts/build-mac.sh
+      - name: Check the zip as downloaded
+        run: |
+          mkdir dist/check
+          ditto -x -k dist/Dispatch-*-mac-arm64.zip dist/check
+          node scripts/smoke-mac.mjs dist/check/Dispatch-darwin-arm64/Dispatch.app dist/mac.png
+          ls -l dist/*.zip
+          shasum -a 256 dist/*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot
+          path: app/dist/mac.png
+          if-no-files-found: ignore
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Dispatch ${GITHUB_REF_NAME#v}" --notes ""
+          gh release upload "$GITHUB_REF_NAME" dist/Dispatch-*-mac-arm64.zip --clobber

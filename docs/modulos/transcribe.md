@@ -41,7 +41,8 @@ export function targetLanguageLabel(target: 'es' | 'en'): string    // 'es' → 
 
 ### `main/transcribe.js`
 ```js
-export function resolveTranscriberPaths(baseDir: string): { ffmpeg, whisper, model, vadModel }   // path.join(baseDir, TRANSCRIBER_FILES[k])
+export function nativeToolFile(relative: string, platform = process.platform): string   // sin '.exe' fuera de Windows
+export function resolveTranscriberPaths(baseDir: string, platform = process.platform): { ffmpeg, whisper, model, vadModel }   // path.join(baseDir, TRANSCRIBER_FILES[k])
 export async function transcriberStatus(paths, o?: { access? }): Promise<{ available: boolean, missing: string[] }>
   // missing: rutas absolutas que no existen (fs.access por defecto), en el orden ffmpeg, whisper, model, vadModel.
 export function buildFfmpegArgs(videoPath: string, startSeconds: number, endSeconds: number, wavPath: string): string[]
@@ -78,7 +79,8 @@ export function createTranscriber(o: {
 
 ## Empaquetado
 - `vendor/transcriber/` no va a git (`.gitignore`: `vendor/`). Lo llena `scripts/fetch-transcriber.ps1 [-Origen <ruta de hispatrans>]` (UTF-8 con BOM, PowerShell 5.1): copia `tools/ffmpeg/ffmpeg.exe` → `ffmpeg.exe`; de `tools/whisper-cpp/`: `whisper-cli.exe`, `whisper.dll`, `ggml.dll`, `ggml-base.dll` y todos los `ggml-cpu-*.dll` → `whisper/`; `models/ggml-large-v3-q8_0.bin` y `models/ggml-silero-v6.2.0.bin` → `models/`; copia también `tools/ffmpeg/LICENSE.txt` → `licenses/ffmpeg-LICENSE.txt`. Salta lo que ya existe con el mismo tamaño. Falta un origen → `throw` con la ruta y «ejecuta build/fetch-deps.ps1 en hispatrans». Al final escribe la lista de lo copiado.
-- `package:win`: añade `--extra-resource=vendor/transcriber` y `vendor` a la lista `--ignore`. `package:mac`: solo `vendor` en `--ignore` (en Mac la transcripción queda no disponible).
+- `package:win`: añade `--extra-resource=vendor/transcriber` y `vendor` a la lista `--ignore`. `package:mac`: igual, para chip Apple (arm64).
+- Mac: `scripts/fetch-transcriber-mac.sh` compila ffmpeg y whisper.cpp y descarga los modelos; `scripts/build-mac.sh` empaqueta, firma en local y comprime; `scripts/smoke-mac.mjs` abre la app y transcribe una voz. Los ejecuta `.github/workflows/mac.yml` con cada etiqueta `v*`.
 - `scripts/deploy.ps1`: antes de las pruebas, si falta `vendor\transcriber\whisper\whisper-cli.exe` en la raíz del repo, ejecuta `scripts\fetch-transcriber.ps1`. La copia a `-Compilacion` ya incluye `vendor/`.
 
 ## Errores

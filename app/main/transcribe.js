@@ -17,10 +17,18 @@ import { LANGUAGE_NAMES, languageNameFromCode } from '../core/languages.js';
 // Tope del buffer de salida de cada proceso hijo (16 MiB).
 const MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 
+// Nombre de una herramienta en este sistema: la extensión .exe solo existe en Windows.
+export function nativeToolFile(relative, platform = process.platform) {
+  return platform === 'win32' ? relative : relative.replace(/\.exe$/, '');
+}
+
 // Rutas absolutas de las herramientas a partir de la carpeta base.
-export function resolveTranscriberPaths(baseDir) {
+export function resolveTranscriberPaths(baseDir, platform = process.platform) {
   return Object.fromEntries(
-    Object.entries(TRANSCRIBER_FILES).map(([key, relative]) => [key, path.join(baseDir, relative)]),
+    Object.entries(TRANSCRIBER_FILES).map(([key, relative]) => [
+      key,
+      path.join(baseDir, nativeToolFile(relative, platform)),
+    ]),
   );
 }
 

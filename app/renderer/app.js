@@ -547,7 +547,9 @@ function onGlobalKeydown(event) {
   // Con un modal abierto no actúa ningún atajo del espacio de trabajo.
   const modalOpen = dom.modalRoot.children.length > 0;
 
-  if (mod && event.code === 'Space') {
+  // En macOS ⌘+Espacio abre Spotlight: allí es ⌥+Espacio.
+  const playMod = mod || (event.altKey && window.dsw.platform === 'darwin');
+  if (playMod && event.code === 'Space') {
     if (modalOpen) return;
     event.preventDefault();
     player.togglePlay();

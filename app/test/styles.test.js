@@ -71,7 +71,7 @@ test('revisión 2: sin pestañas y con los selectores nuevos en css/*.css', () =
 });
 
 test('tokens.css declara todas las variables de la sección 1 del diseño', () => {
-  const design = read('docs/DISENO-GRAFICO.md');
+  const design = read('../docs/DISENO-GRAFICO.md');
   const tokens = read('renderer/css/tokens.css');
 
   const keys = new Set(
