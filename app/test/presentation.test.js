@@ -26,6 +26,10 @@ for (const path of ['../docs/assets/wordmark.svg', '../docs/assets/wordmark-dark
     // Dos guiones seguidos en un comentario invalidan el XML y el navegador no pinta la imagen.
     for (const [, comment] of svg.matchAll(/<!--([\s\S]*?)-->/g)) assert.doesNotMatch(comment, /--/);
     assert.doesNotMatch(svg, /<image|<script|@import|url\(|href=/);
+    // Lienzo común a todos los programas: 1000 unidades por em, línea base en 0 y alto de 1300.
+    const [, width] = svg.match(/^<svg [^>]*viewBox="0 -1000 ([\d.]+) 1300"/) ?? [];
+    assert.ok(Number(width) <= 10000, 'viewBox fuera del formato común');
+    assert.match(read('../README.md'), new RegExp(`wordmark\\.svg" width="${Math.round(width * 0.08)}"`));
     const names = [
       ...[...svg.matchAll(/class="([^"]+)"/g)].map((m) => m[1]),
       ...[...svg.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]),
