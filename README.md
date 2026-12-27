@@ -16,7 +16,7 @@
 
 <p align="center"><!-- DESARROLLO_PROGRAMA -->Writes the agency shotlist of an edited report from the video and its Premiere<br>or Final Cut XML: one entry per cut, with shot size, camera movement and&nbsp;description.<br>Detects the interviews, transcribes them on the computer and&nbsp;translates&nbsp;them.<!-- /DESARROLLO_PROGRAMA --></p>
 
-**[Download for Windows or Mac](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open Dispatch. Transcription included, nothing to install.
+<p align="center"><a href="https://github.com/jaimealekos/dispatch/releases/latest"><strong>Download for Windows or Mac</strong></a>: unzip and open Dispatch. Transcription included, nothing&nbsp;to&nbsp;install.</p>
 
 ![Workspace](docs/screenshots/02-workspace.png)
 
