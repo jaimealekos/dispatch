@@ -18,8 +18,6 @@
 
 **[Download for Windows or Mac](https://github.com/jaimealekos/dispatch/releases/latest)**: unzip and open Dispatch. Transcription included, nothing to install.
 
-> **Mac (Apple silicon, experimental).** The app is not signed by Apple, so macOS blocks it the first time: move it to Applications, try to open it, then go to System Settings → Privacy & Security → **Open Anyway**. If it still won't open or transcribe, run `xattr -dr com.apple.quarantine /Applications/Dispatch.app` in Terminal.
-
 ![Workspace](docs/screenshots/02-workspace.png)
 
 ## Features
