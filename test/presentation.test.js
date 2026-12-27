@@ -1,0 +1,36 @@
+// El README guarda la sinopsis, el desarrollo y el letrero de forma que se puedan extraer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DESARROLLO_PROGRAMA, SINOPSIS_PROGRAMA } from '../core/config.js';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+/** Texto entre las marcas `name` del README. */
+function readmeField(name) {
+  const match = read('README.md').match(
+    new RegExp(`<!-- ${name} -->([\\s\\S]*?)<!-- /${name} -->`),
+  );
+  assert.ok(match, `Falta ${name} en el README`);
+  return match[1];
+}
+
+test('la sinopsis y el desarrollo del README son los del código', () => {
+  assert.equal(readmeField('SINOPSIS_PROGRAMA'), SINOPSIS_PROGRAMA);
+  assert.equal(readmeField('DESARROLLO_PROGRAMA'), DESARROLLO_PROGRAMA);
+});
+
+for (const path of ['assets/wordmark.svg', 'assets/wordmark-dark.svg']) {
+  test(`${path} se puede insertar en otra página: autónomo y con nombres propios`, () => {
+    const svg = read(path);
+    // Dos guiones seguidos en un comentario invalidan el XML y el navegador no pinta la imagen.
+    for (const [, comment] of svg.matchAll(/<!--([\s\S]*?)-->/g)) assert.doesNotMatch(comment, /--/);
+    assert.doesNotMatch(svg, /<image|<script|@import|url\(|href=/);
+    const names = [
+      ...[...svg.matchAll(/class="([^"]+)"/g)].map((m) => m[1]),
+      ...[...svg.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]),
+    ];
+    assert.ok(names.length > 0);
+    for (const name of names) assert.match(name, /^dispatch-/);
+  });
+}

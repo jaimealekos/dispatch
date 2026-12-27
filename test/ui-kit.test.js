@@ -80,10 +80,27 @@ test('normalizeAge recorta espacios y valida de 0 a 3 dígitos', () => {
   assert.deepEqual(normalizeAge('1234'), { value: '1234', valid: false });
 });
 
-test('formatKbd deja los atajos igual fuera de macOS', () => {
+// navigator.platform fijo durante una prueba: el resultado no depende de dónde se ejecute.
+function usePlatform(t, platform) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { platform }, configurable: true });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original);
+    else delete globalThis.navigator;
+  });
+}
+
+test('formatKbd deja los atajos igual fuera de macOS', (t) => {
+  usePlatform(t, 'Win32');
   assert.equal(formatKbd('Ctrl+S'), 'Ctrl+S');
   assert.equal(formatKbd('Alt+ArrowUp'), 'Alt+ArrowUp');
   assert.equal(formatKbd('Ctrl+Enter'), 'Ctrl+Enter');
+});
+
+test('formatKbd usa los símbolos de macOS', (t) => {
+  usePlatform(t, 'MacIntel');
+  assert.equal(formatKbd('Ctrl+S'), '⌘+S');
+  assert.equal(formatKbd('Alt+P'), '⌥+P');
 });
 
 test('el módulo se importa en Node sin lanzar (sin document a nivel de módulo)', () => {

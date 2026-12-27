@@ -2110,6 +2110,6 @@ Hasta 860 px de alto se reducen cabecera, letrero y pistas; hasta 760 px, otra v
 ### 18.6 Letrero y «Acerca de»
 
 - Letrero: un botón. Al pasar el puntero, una sola pasada de 1,4 s: las líneas del icono se recogen en el corte y se reescriben de arriba abajo, y el color de acento recorre las letras, que no se mueven. Si el puntero sale, la pasada termina.
-- Clic: ventana con el letrero al 300 % y debajo, nombre y versión, lema, créditos y enlace al repositorio (`ABOUT` y `REPOSITORY_URL`, `core/config.js`). El programa queda al 50 % tras un velo de papel (`--color-veil`).
+- Clic: ventana con el letrero al 300 % y debajo, nombre y versión, lema, créditos y enlace al repositorio (`SINOPSIS_PROGRAMA`, `ABOUT` y `REPOSITORY_URL`, `core/config.js`). El programa queda al 50 % tras un velo de papel (`--color-veil`).
 - Se cierra con un clic en cualquier sitio, dentro o fuera (salvo el enlace, que se abre en el navegador), o con Esc, Intro o Espacio. El foco vuelve a donde estaba.
 - Con movimiento reducido no hay animación.

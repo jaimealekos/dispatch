@@ -1,7 +1,7 @@
 // Letrero de la cabecera: animación al pasar por él y ventana «Acerca de».
 // Ver docs/DISENO-GRAFICO.md 18.6.
 
-import { ABOUT, APP_NAME, REPOSITORY_URL } from '../core/config.js';
+import { ABOUT, APP_NAME, REPOSITORY_URL, SINOPSIS_PROGRAMA } from '../core/config.js';
 import { el } from './ui-kit.js';
 
 const PLAYING = 'is-playing';
@@ -31,7 +31,7 @@ function aboutText(link, loadVersion) {
     'div',
     { class: 'about__text' },
     version,
-    el('p', { text: ABOUT.tagline }),
+    el('p', { text: SINOPSIS_PROGRAMA }),
     el('h2', { class: 'about__credits', text: ABOUT.creditsTitle }),
     el('p', { class: 'about__author', text: ABOUT.author }),
     el('p', { text: ABOUT.role }),

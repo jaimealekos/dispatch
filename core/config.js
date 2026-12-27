@@ -2,9 +2,16 @@
 
 export const APP_NAME = 'Dispatch';
 
-// Textos de la ventana «Acerca de», bajo el letrero.
+// Qué es el programa. Los mismos textos van en el README entre marcas con estos nombres, y la
+// sinopsis es además la descripción del repositorio en GitHub.
+export const SINOPSIS_PROGRAMA = 'Express dopesheet writer for news agency video packages';
+// Se ve en el README, no en el programa.
+export const DESARROLLO_PROGRAMA =
+  'Writes the agency shotlist of an edited report from the video and its Premiere or Final Cut XML: one entry per cut, with shot size, camera movement and description. ' +
+  'Detects the interviews, transcribes them on the computer and translates them.';
+
+// Créditos de la ventana «Acerca de», bajo el letrero.
 export const ABOUT = {
-  tagline: 'Express dopesheet writer for news agency video packages',
   creditsTitle: 'Credits',
   author: 'Jaime Alekos Miralles',
   role: 'Idea, design and direction',
